@@ -5,15 +5,16 @@
       <TextInput buttonText="Join" placeholder="Game code" :length="6" code @submit="joinRoom" />
     </AppCard>
     <GameOption
-      v-for="(game, type) in GAMES"
+      v-for="{ type, game, variants } in games"
       :key="type"
       class="mb-4"
       :name="game.name"
       :description="game.description"
+      :variants="variants"
       :minPlayers="5"
       :maxPlayers="10"
       :teams="2"
-      @play="createRoom(type)"
+      @play="variant => createRoom(variant || type)"
     />
     <p v-if="failed" class="mb-4 text-center" role="alert">Too many games were created from your network. Please try again in an hour.</p>
     <div class="mb-6 grid min-h-32 place-items-center rounded-xl border border-dashed border-line p-4 text-center text-muted">
@@ -37,7 +38,7 @@ import TextInput from "@/components/common/TextInput.vue";
 import AppCard from "@/components/ui/AppCard.vue";
 import BottomSheet from "@/components/ui/BottomSheet.vue";
 import { socket } from "@/socket";
-import { GAMES } from "@/games";
+import { GAMES, familyOf } from "@/games";
 
 export default {
   name: "Home",
@@ -49,7 +50,16 @@ export default {
     Title
   },
   data() {
-    return { GAMES, failed: false, creditsOpen: false };
+    return { failed: false, creditsOpen: false };
+  },
+  computed: {
+    games() {
+      return Object.entries(GAMES).filter(([, game]) => !game.basedOn).map(([type, game]) => ({
+        type,
+        game,
+        variants: Object.entries(familyOf(type)).filter(([key]) => key != type).map(([key, { name, description }]) => ({ type: key, name, description }))
+      }));
+    }
   },
   created() {
     socket.on("room-created", this.openRoom);

@@ -238,8 +238,9 @@ export default {
         Title: {},
         GameOption: {
           props: {
-            name: "The Resistance: Avalon",
-            description: "Avalon pits the forces of Good and Evil in a battle to control the future of civilization.",
+            name: GAMES.resistance.name,
+            description: GAMES.resistance.description,
+            variants: [{ type: "avalon", ...GAMES.avalon }],
             minPlayers: 5,
             maxPlayers: 10,
             teams: 2

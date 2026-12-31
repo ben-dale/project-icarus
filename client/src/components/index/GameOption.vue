@@ -6,6 +6,12 @@
       <p class="font-semibold">{{minPlayers}} - {{maxPlayers}} players{{teams == 0 ? '' : ', ' + teams + ' teams'}}</p>
       <p v-if="comingSoon" class="text-muted">Coming Soon!</p>
       <AppButton v-else @click="$emit('play')">Create lobby</AppButton>
+      <div v-for="variant in variants" :key="variant.type" class="mt-2 grid gap-3 border-t border-line pt-4">
+        <p class="text-xs text-muted">Also as</p>
+        <h3 class="font-title text-gold">{{variant.name}}</h3>
+        <p>{{variant.description}}</p>
+        <AppButton variant="quiet" @click="$emit('play', variant.type)">Create {{variant.name}} lobby</AppButton>
+      </div>
     </div>
   </AppCard>
 </template>
@@ -19,6 +25,7 @@ export default {
   name: "GameOption",
   components: { AppButton, AppCard },
   props: {
+    variants: Array, // games based on this one: { type, name, description }
     name: String,
     description: String,
     minPlayers: Number,

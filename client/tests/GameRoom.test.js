@@ -96,7 +96,13 @@ test('home page connects only when a lobby is created', async () => {
 
   await button(wrapper, 'Create lobby').trigger('click')
   expect(socket.connect).toHaveBeenCalled()
-  expect(socket.emit).toHaveBeenCalledWith('create-room', { type: 'resistance' }) // the easiest game first
+  expect(socket.emit).toHaveBeenCalledWith('create-room', { type: 'resistance' })
+
+  // Avalon is part of the same card, as it is based on The Resistance.
+  expect(wrapper.findAll('section h2').map(h => h.text())).toStrictEqual(['Join a game', 'The Resistance'])
+  expect(wrapper.text()).toContain('The Resistance with special roles')
+  await button(wrapper, 'Create Avalon lobby').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('create-room', { type: 'avalon' })
 
   await receive('room-created', 'abc')
   expect(replace).toHaveBeenCalledWith({ name: 'GameRoom', params: { roomId: 'abc' } })
@@ -688,6 +694,7 @@ test('lobby: the owner switches between the games', async () => {
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { type: 'avalon' } })
   await receive('room-updated', lobby('avalon'))
   expect(wrapper.find('h1').text()).toBe('Avalon')
+  expect(wrapper.text()).toContain('It is The Resistance with special roles')
   expect(button(wrapper, 'Morgana')).toBeDefined()
 
   const other = await openAs(1, lobby('resistance'))

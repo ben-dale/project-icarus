@@ -29,10 +29,10 @@
       <AppButton v-if="selectedPlayer" variant="danger" @click="remove">Remove {{selectedPlayer.name}} from the lobby</AppButton>
       <p v-else-if="isRoomOwner && players.length > 1" class="text-center text-sm text-muted">Tap a player to remove them.</p>
 
-      <AppCard v-if="isRoomOwner" title="Game">
+      <AppCard v-if="isRoomOwner && Object.keys(family).length > 1" title="Game">
         <div class="grid grid-cols-2 gap-3">
           <button
-            v-for="(game, type) in GAMES"
+            v-for="(game, type) in family"
             :key="type"
             type="button"
             :aria-pressed="type == room.game.type"
@@ -47,6 +47,7 @@
 
       <AppCard title="How it works">
         <p class="mb-3 font-semibold">{{words.name}} is a game of trust and deception. Talking is how you play it.</p>
+        <p v-if="basis" class="mb-3">It is {{basis.name}} with special roles, so some of you know more than others.</p>
         <ul class="mb-3 grid list-disc gap-2 pl-5 marker:text-gold">
           <li v-for="point in words.points" :key="point">{{point}}</li>
           <li>Discuss everything: ask, accuse, defend. You may lie about your role, but never show your screen.</li>
@@ -102,7 +103,7 @@ import GameIcon from "@/components/ui/GameIcon.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
 import { joinNames } from "@/names";
-import { GAMES, injectWords } from "@/games";
+import { GAMES, familyOf, injectWords } from "@/games";
 
 const GOOD = { icon: "chalice", color: "bg-good" };
 const EVIL = { icon: "dagger", color: "bg-evil" };
@@ -121,7 +122,6 @@ export default {
   },
   data() {
     return {
-      GAMES,
       link: window.location.href,
       qrOpen: false,
       selectedId: null // a player the owner may want to remove
@@ -148,6 +148,12 @@ export default {
         lines.push(`Waiting for ${joinNames(absent)} to reconnect.`);
       }
       return lines.length > 0 ? lines : ["The game will begin when all players are ready."];
+    },
+    family() {
+      return familyOf(this.room.game.type);
+    },
+    basis() {
+      return GAMES[this.words.basedOn];
     },
     isAvalon() {
       return this.room.game.type != "resistance";
