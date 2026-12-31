@@ -1,6 +1,7 @@
 const { DatabaseSync } = require('node:sqlite');
 
 const EXPIRY_MS = 12 * 60 * 60 * 1000;
+const EMPTY_EXPIRY_MS = 60 * 60 * 1000;
 
 /**
  * Keeps rooms and players in SQLite so that games survive a restart. Every call
@@ -34,6 +35,9 @@ class Store {
     this.removeExpired = this.db.prepare(`
       DELETE FROM records WHERE room_id IN (SELECT id FROM records WHERE kind = 'room' AND updated_at < ?)
     `);
+    this.removeEmpty = this.db.prepare(`
+      DELETE FROM records WHERE kind = 'room' AND updated_at < ? AND json_array_length(data, '$.playerIds') = 0
+    `);
   }
 
   // Returns the stored object, or null.
@@ -54,9 +58,11 @@ class Store {
     this.remove.run(kind, id);
   }
 
-  // Removes rooms unused for 12 hours together with their players.
+  // Removes rooms unused for 12 hours together with their players, and rooms
+  // without players after one hour.
   purge(now = Date.now()) {
     this.removeExpired.run(now - EXPIRY_MS);
+    this.removeEmpty.run(now - EMPTY_EXPIRY_MS);
   }
 
   // Runs fn so that either all of its changes are kept or none.

@@ -11,20 +11,17 @@ test('disconnects owner and clears room owner', () => {
 });
 
 test('reconnects player', () => {
-  const room = new AvalonRoom().init('111').addPlayerId('123').addPlayerId('456').disconnectActivePlayer('456', 'CODE');
-  expect(room.playerIdForCode('CODE')).toBe('456');
-  expect(room.playerIdForCode('OTHER')).toBeUndefined();
+  const room = new AvalonRoom().init('111').addPlayerId('123').addPlayerId('456').disconnectActivePlayer('456');
 
   const result = room.reconnectPlayer('456');
 
   expect(result.playerIds).toStrictEqual(['123', '456']);
   expect(result.disconnectedPlayerIds).toStrictEqual([]);
-  expect(result.playerIdForCode('CODE')).toBeUndefined();
 });
 
 test('saves and loads a room', () => {
   const store = new MockStore();
-  const room = new AvalonRoom().init('325t3').addPlayerId('1').disconnectActivePlayer('1', 'CODE');
+  const room = new AvalonRoom().init('325t3').addPlayerId('1').disconnectActivePlayer('1');
 
   room.save(store);
 

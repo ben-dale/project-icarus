@@ -14,7 +14,6 @@ class AvalonRoom extends Room {
     this.ownerId = '';
     this.playerIds = [];
     this.disconnectedPlayerIds = [];
-    this.rejoinCodes = {};
     this.game = new Avalon().init();
     return this;
   }
@@ -25,7 +24,6 @@ class AvalonRoom extends Room {
     copy.ownerId = this.ownerId;
     copy.playerIds = this.playerIds.slice();
     copy.disconnectedPlayerIds = this.disconnectedPlayerIds.slice();
-    copy.rejoinCodes = { ...this.rejoinCodes };
     copy.game = this.game.copy();
     return copy;
   }
@@ -41,7 +39,6 @@ class AvalonRoom extends Room {
     this.ownerId = obj.ownerId;
     this.playerIds = obj.playerIds.slice();
     this.disconnectedPlayerIds = obj.disconnectedPlayerIds.slice();
-    this.rejoinCodes = { ...obj.rejoinCodes };
     this.game = new Avalon().fromRawObject(obj.game);
     return this;
   }

@@ -19,26 +19,19 @@ class Room {
     return copy;
   }
 
-  // Keeps the seat. The code lets the player return from another browser.
-  disconnectActivePlayer(playerId, code) {
+  // Keeps the seat.
+  disconnectActivePlayer(playerId) {
     const copy = this.copy();
     if (!copy.disconnectedPlayerIds.includes(playerId)) {
       copy.disconnectedPlayerIds.push(playerId);
     }
-    copy.rejoinCodes[playerId] = code;
     return copy;
   }
 
   reconnectPlayer(playerId) {
     const copy = this.copy();
     copy.disconnectedPlayerIds = this.disconnectedPlayerIds.filter(pid => pid != playerId);
-    delete copy.rejoinCodes[playerId];
     return copy;
-  }
-
-  // The disconnected player a code belongs to, or undefined.
-  playerIdForCode(code) {
-    return this.disconnectedPlayerIds.find(pid => this.rejoinCodes[pid] === code);
   }
 
   // Gives up the seat.
@@ -62,7 +55,7 @@ class Room {
   }
 
   hasPlayerId(playerId) {
-    return this.playerIds.filter(pid => pid == playerId).length != 0;
+    return this.playerIds.includes(playerId);
   }
 
   save(store) {

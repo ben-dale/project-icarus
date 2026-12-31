@@ -1,3 +1,4 @@
+const { randomInt } = require('node:crypto');
 const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
 const RandomInteger = require('./RandomInteger')
 
@@ -52,7 +53,7 @@ class AllPlayers {
   shuffle() {
     const copyOfPlayers = this.players.map(p => p.copy());
     for (let i = copyOfPlayers.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = randomInt(i + 1);
       [copyOfPlayers[i], copyOfPlayers[j]] = [copyOfPlayers[j], copyOfPlayers[i]];
     }
     return new AllPlayers().init(copyOfPlayers);

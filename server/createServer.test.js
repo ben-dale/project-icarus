@@ -236,6 +236,16 @@ describe('a full game', () => {
     expect(withRole(players, 'MERLIN').me.metadata).toContain(oberon.id);
   });
 
+  test('the order of known players does not give away their roles', async () => {
+    for (let i = 0; i < 5; i++) {
+      const players = await started({ count: 7, settings: { percivalEnabled: true, morganaEnabled: true, oberonEnabled: true } });
+      const seats = players[0].room.playerIds;
+      players.forEach(c => expect(c.me.metadata).toStrictEqual(seats.filter(id => c.me.metadata.includes(id))));
+      expect(withRole(players, 'PERCIVAL').me.metadata.length).toBe(2);
+      expect(withRole(players, 'MERLIN').me.metadata.length).toBe(3);
+    }
+  });
+
   test('never sends anyone a secret', async () => {
     const players = await started({ settings: { percivalEnabled: true, morganaEnabled: true } });
     await playQuest(players, { sabotage: true });
@@ -402,28 +412,115 @@ describe('connections', () => {
     expect(second.room.disconnectedPlayerIds).toStrictEqual([]);
   });
 
-  test('another browser can take over with the code, once', async () => {
-    await start();
-    const [gone, ...rest] = await started();
-    gone.close();
-    await rest[0].until(() => rest[0].room.disconnectedPlayerIds.length == 1, 'drop');
-    const code = rest[0].room.rejoinCodes[gone.id];
+  describe('another device', () => {
+    const request = (c) => c.room.seatRequests[0];
+    const answer = (c, allow, id = request(c).id) => c.socket.emit('seat-answered', { requestId: id, allow });
 
-    const phone = connect(gone.roomId);
-    await phone.message('room-updated');
-    expect(phone.room).not.toHaveProperty('rejoinCodes');
-    phone.socket.emit('player-rejoined', { roomId: gone.roomId, code: 'WRONG' });
-    await phone.message('join-failed');
-    phone.socket.emit('player-rejoined', { roomId: gone.roomId, code: code.toLowerCase() });
-    await phone.message('seated');
-    expect(phone.id).toBe(gone.id);
-    expect(phone.token).not.toBe(gone.token);
+    // A running game with one player missing and a visitor asking for the seat.
+    async function requested(options) {
+      await start(options);
+      const [gone, ...rest] = await started();
+      gone.close();
+      await all(rest, c => c.until(() => c.room.disconnectedPlayerIds.length == 1, 'drop'));
+      const phone = await ask(gone);
+      await all(rest, c => c.until(() => c.room.seatRequests.length == 1, 'request'));
+      return { gone, rest, phone };
+    }
 
-    const thief = connect(gone.roomId);
-    await thief.message('room-updated');
-    thief.socket.emit('player-rejoined', { roomId: gone.roomId, code });
-    await thief.message('join-failed');
-    expect(thief.received('seated').length).toBe(0);
+    async function ask(gone) {
+      const phone = connect(gone.roomId);
+      await phone.message('room-updated');
+      phone.socket.emit('seat-requested', { roomId: gone.roomId, playerId: gone.id });
+      return phone;
+    }
+
+    test('gets the seat once enough others allow it', async () => {
+      const { gone, rest, phone } = await requested();
+      expect(phone.room.absentPlayers).toStrictEqual([{ id: gone.id, name: 'User0' }]);
+      expect(request(rest[0])).toMatchObject({ playerId: gone.id, approvedIds: [], needed: 3 });
+
+      answer(rest[0], true);
+      answer(rest[0], true); // one player counts once
+      answer(rest[1], true);
+      await all(rest.slice(0, 2), c => c.settled());
+      expect(request(rest[0]).approvedIds.length).toBe(2);
+      expect(phone.received('seated').length).toBe(0);
+
+      answer(rest[2], true);
+      await phone.message('player-assigned');
+      expect(phone.id).toBe(gone.id);
+      expect(phone.me.role).toBe(gone.me.role);
+      expect(phone.token).not.toBe(gone.token);
+      await rest[0].until(() => rest[0].room.disconnectedPlayerIds.length == 0 && !request(rest[0]), 'return');
+    });
+
+    test('a cheater cannot allow it alone, not even with a second tab', async () => {
+      const { rest, phone } = await requested();
+      const tab = connect(rest[0].roomId);
+      tab.token = rest[0].token;
+      await tab.message('room-updated');
+      answer(rest[0], true);
+      answer(tab, true);
+      phone.socket.emit('seat-answered', { requestId: request(rest[0]).id, allow: true });
+      await all([rest[0], tab, phone], c => c.settled());
+      expect(request(rest[0]).approvedIds).toStrictEqual([rest[0].id]);
+      expect(phone.received('seated').length).toBe(0);
+    });
+
+    test('always needs three, even if hardly anyone is connected', async () => {
+      const { rest } = await requested();
+      rest[2].close();
+      rest[3].close();
+      await rest[0].until(() => rest[0].room.disconnectedPlayerIds.length == 3, 'drops');
+      expect(request(rest[0]).needed).toBe(3);
+    });
+
+    test('one player can deny it, and old answers do not count for a new request', async () => {
+      const { gone, rest, phone } = await requested();
+      const old = request(rest[0]).id;
+      answer(rest[0], true);
+      answer(rest[1], false);
+      await phone.message('seat-refused');
+      expect(phone.received('seat-refused')).toStrictEqual([{ reason: 'denied' }]);
+
+      await ask(gone);
+      await all(rest, c => c.until(() => request(c) && request(c).id != old, 'new request'));
+      rest.forEach(c => answer(c, true, old));
+      await all(rest, c => c.settled());
+      expect(request(rest[0]).approvedIds).toStrictEqual([]);
+    });
+
+    test('only one request per seat, which ends when the visitor leaves', async () => {
+      const { gone, rest, phone } = await requested();
+      const second = await ask(gone);
+      await second.message('seat-refused');
+      expect(second.received('seat-refused')).toStrictEqual([{ reason: 'busy' }]);
+      phone.close();
+      await rest[0].until(() => !request(rest[0]), 'end');
+    });
+
+    test('ends when the player returns, after a while, and with the game', async () => {
+      const { gone, rest, phone } = await requested();
+      const back = connect(gone.roomId);
+      back.token = gone.token;
+      await back.message('seated');
+      await phone.message('seat-refused');
+      expect(phone.received('seat-refused')).toStrictEqual([{ reason: 'returned' }]);
+
+      back.close();
+      await rest[0].until(() => rest[0].room.disconnectedPlayerIds.length == 1, 'drop');
+      const again = await ask(gone);
+      await again.message('seat-pending');
+      rest[0].endGame();
+      await again.message('seat-refused');
+      expect(again.received('seat-refused')).toStrictEqual([{ reason: 'ended' }]);
+      await app.close();
+
+      const later = await requested({ requestMs: 100 });
+      await later.phone.message('seat-refused');
+      expect(later.phone.received('seat-refused')).toStrictEqual([{ reason: 'timeout' }]);
+      await later.rest[0].until(() => !request(later.rest[0]), 'end');
+    });
   });
 
   test('a game survives a restart of the server', async () => {
@@ -465,8 +562,9 @@ describe('what is not allowed', () => {
     const thief = connect(first.roomId);
     thief.token = first.id;
     await thief.message('unseated');
-    thief.socket.emit('player-rejoined', { roomId: first.roomId, code: first.id });
-    await thief.message('join-failed');
+    thief.socket.emit('seat-requested', { roomId: first.roomId, playerId: first.id }); // not missing
+    await thief.settled();
+    expect(first.room.seatRequests).toStrictEqual([]);
     expect(thief.received('player-assigned').length).toBe(0);
   });
 
@@ -497,6 +595,36 @@ describe('what is not allowed', () => {
     players.forEach(c => leader.quest({ playerIdToPropose: c.id }));
     await leader.settled();
     expect(leader.room.game.currentQuest.proposedPlayerIds.length).toBe(2);
+  });
+
+  test('ids that are not text', async () => {
+    const players = await started();
+    const leader = organiser(players);
+    for (const id of [[players[0].id], [[players[0].id]], { toString: players[0].id }, 5, null, '']) {
+      leader.quest({ playerIdToPropose: id });
+      leader.quest({ playerIdToUnpropose: id });
+      leader.quest({ merlinIdToPropose: id });
+    }
+    await leader.settled();
+    expect(leader.room.game.currentQuest.proposedPlayerIds).toStrictEqual([]);
+    await playQuest(players, { sabotage: false });
+  });
+
+  test('too many rooms or messages', async () => {
+    await app.close();
+    await start({ roomsPerHour: 2, messagesPer10s: 10 });
+    const creator = connect();
+    [1, 2, 3].forEach(() => creator.socket.emit('init-avalon'));
+    await creator.message('create-failed');
+    expect(creator.received('avalon-created').length).toBe(2);
+
+    const flooder = connect();
+    for (let i = 0; i < 20; i++) {
+      flooder.socket.emit('get-room', { roomId: 'x' });
+    }
+    await new Promise(resolve => flooder.socket.on('disconnect', resolve));
+    expect(flooder.received('room-missing').length).toBeLessThanOrEqual(10);
+    await creator.settled(); // others are not affected
   });
 
   test('voting on a quest without being on it, or sabotaging as Good', async () => {
@@ -544,7 +672,7 @@ describe('what is not allowed', () => {
 
   test('nonsense does not disturb the server', async () => {
     const [client] = await lobby(1);
-    for (const event of ['get-room', 'player-joined', 'player-rejoined', 'player-updated', 'room-updated', 'game-ended']) {
+    for (const event of ['get-room', 'player-joined', 'seat-requested', 'seat-answered', 'player-updated', 'room-updated', 'game-ended']) {
       for (const junk of [undefined, null, 1, 'x', [], { game: null }, { game: { currentQuest: 5 } }, { roomId: {} }, { roomId: 'x', name: {} }]) {
         client.socket.emit(event, junk);
       }
@@ -558,4 +686,7 @@ test('answers the health check', async () => {
   await start();
   const res = await fetch(`http://localhost:${port}/healthz`);
   expect(res.status).toBe(200);
+  expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(res.headers.get('referrer-policy')).toBe('no-referrer');
 });

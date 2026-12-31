@@ -1,3 +1,5 @@
+const { randomInt } = require('node:crypto');
+
 class CurrentQuest {
 
   fromRawObject(obj) {
@@ -67,7 +69,7 @@ class CurrentQuest {
   shuffleVotes() {
     const copyOfVotes = this.votes.slice();
     for (let i = copyOfVotes.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = randomInt(i + 1);
       [copyOfVotes[i], copyOfVotes[j]] = [copyOfVotes[j], copyOfVotes[i]];
     }
     const copy = this.copy();
@@ -94,7 +96,7 @@ class CurrentQuest {
   }
 
   hasProposedPlayerId(playerId) {
-    return this.proposedPlayerIds.filter(pid => pid == playerId).length != 0;
+    return this.proposedPlayerIds.includes(playerId);
   }
 
   withAcceptedProposal(proposalAccepted) {

@@ -21,15 +21,7 @@
       class="row"
     >
       <div class="col-12">
-        <div class="row my-3">
-          <div class="col-12 col-lg-8 offset-lg-2 text-center">
-            <h5 class="text-light">Enter your code</h5>
-          </div>
-        </div>
-        <div class="row">
-          <TextInput buttonText="Rejoin" @submit="rejoinSession" :placeholder="'Code'" />
-        </div>
-        <p v-if="joinError == 'code'" class="text-light text-center mt-3">That code is not valid. Ask the others for the current one.</p>
+        <SeatChooser class="mt-3" :players="room.absentPlayers || []" :pendingId="pendingSeatId" :refusal="seatRefusal" @choose="requestSeat" />
       </div>
     </div>
     <div
@@ -41,7 +33,13 @@
 
     <div v-if="isSeated && room.game.closed && absentPlayers.length > 0" class="row">
       <div class="col-12 pt-3 col-md-8 offset-md-2">
-        <AbsentPlayers :players="absentPlayers" :rejoinCodes="room.rejoinCodes" @end-game="endGame" />
+        <AbsentPlayers
+          :players="absentPlayers"
+          :playerId="playerId"
+          :requests="room.seatRequests"
+          @answer="answerSeatRequest"
+          @end-game="endGame"
+        />
       </div>
     </div>
     <div
@@ -118,6 +116,7 @@
 
 <script>
 import AbsentPlayers from "@/components/common/AbsentPlayers.vue";
+import SeatChooser from "@/components/common/SeatChooser.vue";
 import RoomClosed from "@/components/common/RoomClosed.vue";
 import TextInput from "@/components/common/TextInput.vue";
 import Lobby from "@/components/common/Lobby.vue";
@@ -128,7 +127,7 @@ import { loadSeat, saveSeat } from "@/seat";
 
 export default {
   name: "AvalonGame",
-  components: { AbsentPlayers, TextInput, Lobby, RoleReveal, Game, RoomClosed },
+  components: { AbsentPlayers, SeatChooser, TextInput, Lobby, RoleReveal, Game, RoomClosed },
   props: {
     roomId: String
   },
@@ -136,7 +135,9 @@ export default {
     return {
       room: null,
       roomMissing: false,
-      joinError: null, // 'full', 'name' or 'code'
+      joinError: null, // 'full' or 'name'
+      pendingSeatId: null, // the seat this browser is asking for
+      seatRefusal: null,
       playerId: null, // set while this browser has a seat
       players: [],
       team: null,
@@ -172,6 +173,15 @@ export default {
       unseated: this.unseated,
       "room-missing": () => (this.roomMissing = true),
       "join-failed": ({ reason }) => (this.joinError = reason),
+      "seat-pending": ({ playerId }) => {
+        this.pendingSeatId = playerId;
+        this.seatRefusal = null;
+      },
+      "seat-refused": ({ reason }) => {
+        this.pendingSeatId = null;
+        this.seatRefusal = reason;
+        this.enterRoom(); // who is missing may have changed
+      },
       "players-updated": players => (this.players = players),
       "player-assigned": player => {
         this.team = player.team;
@@ -195,13 +205,18 @@ export default {
   methods: {
     // Runs on every connect, so a lost connection gets its seat back by itself.
     enterRoom() {
+      this.pendingSeatId = null; // does not outlive a connection
       socket.emit("get-room", {
         roomId: this.roomId,
         token: loadSeat(this.roomId).token
       });
     },
     seated({ playerId, token }) {
+      if (this.pendingSeatId) {
+        this.name = this.room.absentPlayers.find(p => p.id == playerId)?.name;
+      }
       this.playerId = playerId;
+      this.pendingSeatId = null;
       this.joinError = null;
       saveSeat(this.roomId, { token, name: this.name });
     },
@@ -255,9 +270,11 @@ export default {
       this.joinError = null;
       socket.emit("player-joined", { name, roomId: this.roomId });
     },
-    rejoinSession(code) {
-      this.joinError = null;
-      socket.emit("player-rejoined", { code, roomId: this.roomId });
+    requestSeat(playerId) {
+      socket.emit("seat-requested", { playerId, roomId: this.roomId });
+    },
+    answerSeatRequest(requestId, allow) {
+      socket.emit("seat-answered", { requestId, allow });
     },
     playerApproveVote(approve) {
       socket.emit("player-updated", { approveProposal: approve, ready: true });

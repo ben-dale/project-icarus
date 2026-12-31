@@ -173,7 +173,12 @@
     </div>
     <div class="row" v-if="selectComponent == 'AbsentPlayers'">
       <div class="col-12">
-        <AbsentPlayers :players="players.slice(0, 2)" :rejoinCodes="{ '111': 'ABCD2345', '222': 'EFGH6789' }" />
+        <AbsentPlayers :players="players.slice(0, 2)" playerId="333" :requests="[{ id: '1', playerId: '222', approvedIds: ['444'], needed: 3 }]" />
+      </div>
+    </div>
+    <div class="row" v-if="selectComponent == 'SeatChooser'">
+      <div class="col-12">
+        <SeatChooser :players="players.slice(0, 2)" refusal="denied" />
       </div>
     </div>
     <div class="row" v-if="selectComponent == 'Game'">
@@ -226,6 +231,7 @@ import RoleCard from "@/components/avalon/RoleCard.vue";
 import RolePeek from "@/components/avalon/RolePeek.vue";
 import ActionBar from "@/components/common/ActionBar.vue";
 import ConfirmButton from "@/components/common/ConfirmButton.vue";
+import SeatChooser from "@/components/common/SeatChooser.vue";
 import AbsentPlayers from "@/components/common/AbsentPlayers.vue";
 import Game from "@/components/avalon/Game.vue";
 import Title from "@/components/index/Title.vue";
@@ -295,6 +301,7 @@ export default {
     ActionBar,
     ConfirmButton,
     AbsentPlayers,
+    SeatChooser,
     Game,
     Title,
     GameOption
@@ -329,6 +336,7 @@ export default {
         "ActionBar",
         "ConfirmButton",
         "AbsentPlayers",
+        "SeatChooser",
         "Game",
         "Title",
         "GameOption"

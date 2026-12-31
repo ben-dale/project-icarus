@@ -31,7 +31,7 @@ function makeRoom(game = {}, room = {}) {
     ownerId: '0',
     playerIds: NAMES.map((_, i) => String(i)),
     disconnectedPlayerIds: [],
-    rejoinCodes: {},
+    seatRequests: [],
     ...room,
     game: {
       closed: true,
@@ -97,6 +97,9 @@ test('home page connects only when a lobby is created', async () => {
 
   await receive('avalon-created', 'abc')
   expect(replace).toHaveBeenCalledWith({ name: 'AvalonGame', params: { roomId: 'abc' } })
+
+  await receive('create-failed')
+  expect(wrapper.text()).toContain('Too many games')
 
   // The game page takes over the open connection.
   wrapper.unmount()
@@ -351,25 +354,47 @@ test('a name can only be used once', async () => {
   expect(wrapper.find('input').exists()).toBe(true)
 })
 
-test('the game goes on without a player who left, and accepts one from another browser', async () => {
-  const room = makeRoom({ state: 'QUEST_PROPOSING' }, { disconnectedPlayerIds: ['1'], rejoinCodes: { 1: 'ABCD2345' } })
-  let wrapper = await openAs(0, room)
+test('the game goes on without a player who left', async () => {
+  const wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING' }, { disconnectedPlayerIds: ['1'] }))
   expect(wrapper.text()).toContain('Bob has lost the connection')
-  expect(wrapper.text()).toContain('ABCD2345')
   expect(wrapper.text()).toContain('Select 2 players')
+  expect(button(wrapper, 'Allow')).toBeUndefined()
   await button(wrapper, 'Copy link').trigger('click')
-  expect(navigator.clipboard.writeText.mock.calls[0][0]).toContain('ABCD2345')
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
   await button(wrapper, 'Back to the lobby').trigger('click')
   await button(wrapper, 'End this game').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('game-ended')
+})
 
-  wrapper = await open()
-  await receive('room-updated', { ...room, rejoinCodes: undefined })
-  await wrapper.find('input').setValue('ABCD2345')
-  await button(wrapper, 'Rejoin').trigger('click')
-  expect(socket.emit).toHaveBeenLastCalledWith('player-rejoined', { code: 'ABCD2345', roomId: 'r1' })
-  await receive('join-failed', { reason: 'code' })
-  expect(wrapper.text()).toContain('not valid')
+test('players allow or deny that someone returns on another device', async () => {
+  const asked = (approvedIds) => makeRoom({ state: 'QUEST_PROPOSING' }, {
+    disconnectedPlayerIds: ['1'], seatRequests: [{ id: 'q1', playerId: '1', approvedIds, needed: 3 }]
+  })
+  const wrapper = await openAs(0, asked(['2']))
+  expect(wrapper.text()).toContain("take over Bob's seat")
+  expect(wrapper.text()).toContain('Allowed by 1 of 3')
+  await button(wrapper, 'Allow').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('seat-answered', { requestId: 'q1', allow: true })
+  await button(wrapper, 'Deny').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('seat-answered', { requestId: 'q1', allow: false })
+  await receive('room-updated', asked(['2', '0']))
+  expect(button(wrapper, 'Allow').attributes('disabled')).toBeDefined()
+})
+
+test('returning on another device', async () => {
+  const wrapper = await open()
+  await receive('room-updated', makeRoom({}, { disconnectedPlayerIds: ['1'], absentPlayers: [{ id: '1', name: 'Bob' }] }))
+  await button(wrapper, 'I am Bob').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('seat-requested', { playerId: '1', roomId: 'r1' })
+  await receive('seat-pending', { playerId: '1' })
+  expect(wrapper.text()).toContain('Waiting for the other players')
+  await receive('seat-refused', { reason: 'denied' })
+  expect(wrapper.text()).toContain('did not allow it')
+  expect(socket.emit).toHaveBeenLastCalledWith('get-room', expect.objectContaining({ roomId: 'r1' }))
+
+  await receive('seat-pending', { playerId: '1' })
+  await receive('seated', { playerId: '1', token: 'new' })
+  expect(JSON.parse(localStorage.getItem('icarus.seat.r1'))).toStrictEqual({ token: 'new', name: 'Bob' })
 })
 
 test('leaving the page closes the connection', async () => {

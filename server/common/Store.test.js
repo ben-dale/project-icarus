@@ -36,3 +36,15 @@ test('purges rooms unused for 12 hours with their players', () => {
   expect(store.get('room', '1')).toBeNull();
   expect(store.all('player').length).toBe(0);
 });
+
+test('purges rooms without players after one hour', () => {
+  const store = new Store();
+  store.set('room', 'empty', 'empty', { playerIds: [] });
+  store.set('room', 'used', 'used', { playerIds: ['p'] });
+
+  store.purge(Date.now() + 59 * 60 * 1000);
+  expect(store.all('room').length).toBe(2);
+
+  store.purge(Date.now() + 61 * 60 * 1000);
+  expect(store.all('room')).toStrictEqual([{ playerIds: ['p'] }]);
+});

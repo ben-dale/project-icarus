@@ -25,8 +25,9 @@ function publicPlayers(game, allPlayers) {
 }
 
 // What a player may know about themselves. metadata lists the players whose
-// identity their role reveals to them.
-function privatePlayer(player) {
+// identity their role reveals to them. They are sent in the order of the seats,
+// because the order in which roles are dealt would give away who is who.
+function privatePlayer(player, allPlayers) {
   return {
     id: player.id,
     name: player.name,
@@ -34,17 +35,20 @@ function privatePlayer(player) {
     vote: player.vote,
     team: player.team,
     role: player.role,
-    metadata: player.metadata
+    metadata: allPlayers.players.map(p => p.id).filter(id => player.metadata.includes(id))
   };
 }
 
-// The room as seen by someone without a seat.
-function visitorRoom(room) {
-  const { rejoinCodes, ...view } = publicRoom(room);
-  return view;
+// The room as seen by someone without a seat. They may be a missing player on
+// another device, so they learn who is missing.
+function visitorRoom(room, allPlayers) {
+  const absentPlayers = allPlayers.players
+    .filter(p => room.disconnectedPlayerIds.includes(p.id))
+    .map(p => ({ id: p.id, name: p.name }));
+  return { ...publicRoom(room), absentPlayers };
 }
 
-function publicRoom(room, { withAssassinsChoice = false, waitingFor = [] } = {}) {
+function publicRoom(room, { withAssassinsChoice = false, waitingFor = [], seatRequests = [] } = {}) {
   const currentQuest = room.game.currentQuest.withOnlyRevealedVotes();
   if (room.game.state == 'MERLIN_ID' && !withAssassinsChoice) {
     currentQuest.proposedPlayerIds = [];
@@ -54,7 +58,7 @@ function publicRoom(room, { withAssassinsChoice = false, waitingFor = [] } = {})
     ownerId: room.ownerId,
     playerIds: room.playerIds,
     disconnectedPlayerIds: room.disconnectedPlayerIds,
-    rejoinCodes: room.rejoinCodes,
+    seatRequests,
     game: {
       closed: room.game.closed,
       screen: room.game.screen,
@@ -70,18 +74,18 @@ function publicRoom(room, { withAssassinsChoice = false, waitingFor = [] } = {})
 }
 
 // Sends the current state to every seated player.
-function broadcast(io, room, allPlayers) {
+function broadcast(io, room, allPlayers, seatRequests = []) {
   // Players first: the room refers to them.
-  allPlayers.forEach(p => io.to(p.id).emit('player-assigned', privatePlayer(p)));
+  allPlayers.forEach(p => io.to(p.id).emit('player-assigned', privatePlayer(p, allPlayers)));
   io.to(room.id).emit('players-updated', publicPlayers(room.game, allPlayers));
 
   const waitingFor = room.game.waitingFor(allPlayers);
   const assassin = room.game.state == 'MERLIN_ID' && allPlayers.players.find(p => p.role == 'ASSASSIN');
   if (assassin) {
-    io.to(room.id).except(assassin.id).emit('room-updated', publicRoom(room, { waitingFor }));
-    io.to(assassin.id).emit('room-updated', publicRoom(room, { withAssassinsChoice: true, waitingFor }));
+    io.to(room.id).except(assassin.id).emit('room-updated', publicRoom(room, { waitingFor, seatRequests }));
+    io.to(assassin.id).emit('room-updated', publicRoom(room, { withAssassinsChoice: true, waitingFor, seatRequests }));
   } else {
-    io.to(room.id).emit('room-updated', publicRoom(room, { waitingFor }));
+    io.to(room.id).emit('room-updated', publicRoom(room, { waitingFor, seatRequests }));
   }
 }
 

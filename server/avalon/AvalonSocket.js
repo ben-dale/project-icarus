@@ -2,28 +2,40 @@ const AvalonRoom = require('./models/AvalonRoom');
 const AvalonPlayer = require('./models/AvalonPlayer');
 const AllPlayers = require('../common/models/AllPlayers');
 const { broadcast, visitorRoom } = require('./Broadcast');
-const { newRoomId, newPlayerId, newToken, newRejoinCode } = require('../common/ids');
+const { newRoomId, newPlayerId, newToken } = require('../common/ids');
+const RateLimiter = require('../common/RateLimiter');
 
 const isText = (value) => typeof value == 'string' && value.length > 0;
+// One or two cheaters must never be enough to open someone else's seat.
+const MIN_APPROVALS = 3;
+
 const has = (obj, key) => obj !== null && typeof obj == 'object' && Object.hasOwn(obj, key);
 
 /**
  * Handles the messages of all players. A seat belongs to a player id, which
  * stays the same for the whole game, and is claimed with a secret token. Every
  * socket of a seated player joins two socket.io rooms: the game room's id and
- * the player's id.
+ * the player's id. Without the token, for example on another device, the other
+ * players have to allow it.
  */
 class AvalonSocket {
 
-  constructor(io, store, { graceMs = 30000 } = {}) {
+  constructor(io, store, { graceMs = 30000, requestMs = 120000, roomsPerHour = 20, messagesPer10s = 100 } = {}) {
     this.io = io;
     this.store = store;
     this.graceMs = graceMs;
+    this.requestMs = requestMs;
+    this.messagesPer10s = messagesPer10s;
+    this.newRooms = new RateLimiter(roomsPerHour, 60 * 60 * 1000); // by address
+    this.seatRequests = new Map(); // by the player id of the seat
     this.timers = new Map(); // by player id: when a seat in a lobby is given up
     this.restore();
   }
 
   registerListeners(socket) {
+    const messages = new RateLimiter(this.messagesPer10s, 10 * 1000);
+    socket.use((packet, next) => messages.allow() ? next() : socket.disconnect(true));
+
     // Handlers return the id of the room they changed. It is sent out only
     // after the changes are saved.
     const on = (event, handler) => socket.on(event, (data) => {
@@ -37,7 +49,8 @@ class AvalonSocket {
     on('init-avalon', this.createRoom);
     on('get-room', this.enterRoom);
     on('player-joined', this.playerJoined);
-    on('player-rejoined', this.playerRejoined);
+    on('seat-requested', this.seatRequested);
+    on('seat-answered', this.seatAnswered);
     on('player-updated', this.playerUpdated);
     on('room-updated', this.roomUpdated);
     on('game-ended', this.gameEnded);
@@ -57,16 +70,34 @@ class AvalonSocket {
   close() {
     this.timers.forEach(timer => clearTimeout(timer));
     this.timers.clear();
+    this.seatRequests.forEach(request => clearTimeout(request.timer));
+    this.seatRequests.clear();
   }
 
   publish(roomId) {
     const room = roomId && new AvalonRoom().load(this.store, roomId);
     if (room) {
-      broadcast(this.io, room, new AllPlayers().load(this.store, room.playerIds));
+      const seatRequests = [...this.seatRequests.values()].filter(r => r.roomId == room.id).map(r => ({
+        id: r.id,
+        playerId: r.playerId,
+        approvedIds: [...r.approvedIds],
+        needed: this.approvalsNeeded(room)
+      }));
+      broadcast(this.io, room, new AllPlayers().load(this.store, room.playerIds), seatRequests);
     }
   }
 
+  sendToVisitor(socket, room) {
+    socket.emit('room-updated', visitorRoom(room, new AllPlayers().load(this.store, room.playerIds)));
+  }
+
   createRoom(socket) {
+    // Set by Fly's proxy, which replaces whatever the browser sends.
+    const address = socket.handshake.headers['fly-client-ip'] || socket.handshake.address;
+    if (!this.newRooms.allow(address)) {
+      socket.emit('create-failed');
+      return;
+    }
     const room = new AvalonRoom().init(newRoomId());
     room.save(this.store);
     socket.emit('avalon-created', room.id);
@@ -86,7 +117,7 @@ class AvalonSocket {
       }
       socket.emit('unseated');
     }
-    socket.emit('room-updated', visitorRoom(room));
+    this.sendToVisitor(socket, room);
   }
 
   playerJoined(socket, { roomId, name }) {
@@ -99,7 +130,7 @@ class AvalonSocket {
       return;
     }
     if (room.game.closed) {
-      socket.emit('room-updated', visitorRoom(room));
+      this.sendToVisitor(socket, room);
       return;
     }
     if (room.isFull()) {
@@ -115,24 +146,81 @@ class AvalonSocket {
     return this.seat(socket, room.addPlayerId(player.id), player);
   }
 
-  // Takes over the seat of a disconnected player from another browser, using
-  // the code shown to the remaining players.
-  playerRejoined(socket, { roomId, code }) {
-    if (socket.data.playerId || !isText(roomId) || !isText(code)) {
+  // Someone without the token says that they are a missing player.
+  seatRequested(socket, { roomId, playerId }) {
+    if (socket.data.playerId || !isText(roomId) || !isText(playerId)) {
       return;
     }
     const room = new AvalonRoom().load(this.store, roomId);
-    const playerId = room && room.playerIdForCode(code.trim().toUpperCase());
-    if (!playerId) {
-      socket.emit('join-failed', { reason: 'code' });
+    if (!room) {
+      socket.emit('room-missing');
       return;
     }
-    return this.seat(socket, room, new AvalonPlayer().load(this.store, playerId).withToken(newToken()));
+    if (!room.game.closed || !room.disconnectedPlayerIds.includes(playerId)) {
+      this.sendToVisitor(socket, room);
+      return;
+    }
+    if (socket.data.requestedId || this.seatRequests.has(playerId)) {
+      socket.emit('seat-refused', { reason: 'busy' });
+      return;
+    }
+    const timer = setTimeout(() => {
+      this.endRequest(playerId, 'timeout');
+      this.publish(room.id);
+    }, this.requestMs);
+    this.seatRequests.set(playerId, { id: newPlayerId(), roomId: room.id, playerId, socket, approvedIds: new Set(), timer });
+    socket.data.requestedId = playerId;
+    socket.emit('seat-pending', { playerId });
+    return room.id;
+  }
+
+  // Another player allows or denies it. The answer names the request, so that
+  // it can never count for a later one.
+  seatAnswered(socket, { requestId, allow }) {
+    const sender = this.sender(socket);
+    const request = sender && [...this.seatRequests.values()].find(r => r.id === requestId && r.roomId == sender.room.id);
+    if (!request) {
+      return;
+    }
+    const { room, player } = sender;
+    if (allow !== true) {
+      this.endRequest(request.playerId, 'denied');
+      return room.id;
+    }
+    request.approvedIds.add(player.id);
+    const approvals = [...request.approvedIds].filter(id => !room.disconnectedPlayerIds.includes(id)).length;
+    if (approvals < this.approvalsNeeded(room)) {
+      return room.id;
+    }
+    const returning = new AvalonPlayer().load(this.store, request.playerId).withToken(newToken());
+    return this.seat(request.socket, room, returning);
+  }
+
+  // More than half of the connected players.
+  approvalsNeeded(room) {
+    const connected = room.playerIds.length - room.disconnectedPlayerIds.length;
+    return Math.max(MIN_APPROVALS, Math.floor(connected / 2) + 1);
+  }
+
+  // Forgets a request. With a reason, the person asking is told.
+  endRequest(playerId, reason) {
+    const request = this.seatRequests.get(playerId);
+    if (!request) {
+      return;
+    }
+    clearTimeout(request.timer);
+    this.seatRequests.delete(playerId);
+    delete request.socket.data.requestedId;
+    if (reason) {
+      request.socket.emit('seat-refused', { reason });
+    }
   }
 
   seat(socket, room, player) {
     clearTimeout(this.timers.get(player.id));
     this.timers.delete(player.id);
+    const isRequester = this.seatRequests.get(player.id)?.socket === socket;
+    this.endRequest(player.id, isRequester ? undefined : 'returned');
     player.save(this.store);
 
     socket.data.playerId = player.id;
@@ -143,7 +231,12 @@ class AvalonSocket {
   }
 
   playerDisconnected(socket) {
-    const { playerId, roomId } = socket.data;
+    const { playerId, roomId, requestedId } = socket.data;
+    if (requestedId) {
+      const request = this.seatRequests.get(requestedId);
+      this.endRequest(requestedId);
+      return request.roomId;
+    }
     const room = roomId && new AvalonRoom().load(this.store, roomId);
     // They may have the game open in a second tab, or be back already.
     if (!room || !room.hasPlayerId(playerId) || this.isConnected(playerId)) {
@@ -170,7 +263,7 @@ class AvalonSocket {
       }, this.graceMs);
       this.timers.set(playerId, timer);
     }
-    return room.disconnectActivePlayer(playerId, newRejoinCode());
+    return room.disconnectActivePlayer(playerId);
   }
 
   giveUpSeat(roomId, playerId) {
@@ -284,6 +377,7 @@ class AvalonSocket {
       return;
     }
     room.disconnectedPlayerIds.forEach(id => {
+      this.endRequest(id, 'ended');
       this.store.delete('player', id);
       room = room.disconnectPlayer(id);
     });
@@ -295,6 +389,9 @@ class AvalonSocket {
 
   // Selects or deselects a player for the quest, or as the suspected Merlin.
   changeSelection(room, idToAdd, idToRemove, limit) {
+    if ([idToAdd, idToRemove].some(id => id !== undefined && !isText(id))) {
+      return;
+    }
     const quest = room.game.currentQuest;
     if (room.hasPlayerId(idToAdd) && !quest.hasProposedPlayerId(idToAdd) && quest.proposedPlayerIds.length < limit) {
       room.game.currentQuest = quest.withProposedPlayerId(idToAdd);

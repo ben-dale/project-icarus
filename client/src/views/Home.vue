@@ -13,6 +13,7 @@
           :teams="2"
           @play="initAvalon"
         />
+        <p v-if="failed" class="text-light text-center mt-3">Too many games were created from your network. Please try again in an hour.</p>
       </div>
     </div>
   </div>
@@ -29,16 +30,24 @@ export default {
     GameOption,
     Title
   },
+  data() {
+    return { failed: false };
+  },
   created() {
     socket.on("avalon-created", this.openRoom);
+    socket.on("create-failed", this.showFailure);
   },
   beforeUnmount() {
     socket.off("avalon-created", this.openRoom);
+    socket.off("create-failed", this.showFailure);
   },
   methods: {
     initAvalon() {
       socket.connect();
       socket.emit("init-avalon");
+    },
+    showFailure() {
+      this.failed = true;
     },
     openRoom(roomId) {
       this.$router.replace({ name: "AvalonGame", params: { roomId } });

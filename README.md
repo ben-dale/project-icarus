@@ -27,7 +27,7 @@ make check   # the same plus lint and the client build
 ## How it works
 
 - Every player has a public id and a secret token. The token stays in their browser and gets them their seat back after a lost connection.
-- In a lobby a disconnected player keeps their seat for 30 seconds. A running game goes on and waits only when that player has to act. The others see a code that lets the player return from a different browser, and can end the game and go back to the lobby.
+- In a lobby a disconnected player keeps their seat for 30 seconds. A running game goes on and waits only when that player has to act. To return from a different browser, more than half of the connected players, and at least three, have to allow it. The others can also end the game and go back to the lobby.
 - `server/avalon/Broadcast.js` is the only place that sends game state. It decides what each person may see, so keep it that way.
 - Rooms are deleted after 12 hours without activity.
 

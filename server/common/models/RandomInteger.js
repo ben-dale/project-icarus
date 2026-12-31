@@ -1,6 +1,8 @@
+const { randomInt } = require('node:crypto');
+
 class RandomInteger {
   between(min, max) {
-    return Math.floor(Math.random() * (max - min + 1) + min);
+    return randomInt(min, max + 1);
   }
 }
 
