@@ -17,56 +17,50 @@
             <p class="card-text">Do you approve or reject this proposal?</p>
             <p
               class="card-text"
-            >Your vote will be seen by the other players. This is a majority vote.</p>
+            >Everyone will see your vote. More than half of the players must approve, so a tie rejects the team.</p>
+            <p
+              class="card-text"
+            >Evil wins if five teams in a row are rejected. Rejected so far: {{disagreements}}.</p>
           </div>
         </div>
         <div class="row">
           <div class="col-6">
             <button
-              :class="[(vote == 'APPROVE' ? 'btn-info' : 'border-secondary'), 'btn text-white btn-block py-4 sim-approve-button']"
-              :disabled="isPlayerReady"
+              :class="[(vote == 'APPROVE' ? 'btn-info' : 'border-secondary'), 'btn text-white w-100 py-4 sim-approve-button']"
               @click="approve(true)"
             >Approve</button>
           </div>
           <div class="col-6">
             <button
-              :class="[(vote == 'REJECT' ? 'btn-info' : 'border-secondary'), 'btn text-white btn-block py-4 sim-reject-button']"
-              :disabled="isPlayerReady"
+              :class="[(vote == 'REJECT' ? 'btn-info' : 'border-secondary'), 'btn text-white w-100 py-4 sim-reject-button']"
               @click="approve(false)"
             >Reject</button>
           </div>
         </div>
       </div>
-      <div class="card-footer d-none d-lg-block">
-        <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" :disabled="vote == ''" />
-      </div>
-    </div>
-    <div class="fixed-bottom">
-      <div class="card bg-primary rounded-0 d-none d-block d-lg-none">
-        <div class="card-body pb-5">
-          <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" :disabled="vote == ''" />
-        </div>
-      </div>
+      <ActionBar :text="vote == '' ? 'Tap Approve or Reject to vote.' : waitingText + ' You can change your vote until then.'" />
     </div>
   </div>
 </template>
 
 <script>
-import ReadyButton from "@/components/common/ReadyButton.vue";
+import ActionBar from "@/components/common/ActionBar.vue";
 
 export default {
-  emits: ["player-approve-proposal", "player-not-ready", "player-ready"],
-  components: { ReadyButton },
+  emits: ["player-approve-proposal"],
+  name: "QuestProposalVoteInput",
+  components: { ActionBar },
   props: {
     organiser: String,
     names: Array,
+    disagreements: Number,
     vote: String,
-    isPlayerReady: Boolean,
+    waitingText: String
   },
   methods: {
-    approve: function (approve) {
+    approve(approve) {
       this.$emit("player-approve-proposal", approve);
-    },
-  },
+    }
+  }
 };
 </script>

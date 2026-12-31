@@ -4,8 +4,10 @@
       <div class="card-body bg-dark text-center">
         <div class="row">
           <div class="col-12">
+            <h5 v-if="questResult != ''">The quest has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.</h5>
             <p v-if="!playerIsOrganiser">{{organiserName}} is revealing the results of the quest...</p>
-            <p v-if="playerIsOrganiser">You are revealing the results of the request to everyone.</p>
+            <p v-if="playerIsOrganiser">You are revealing the results of the quest to everyone.</p>
+            <p v-if="sabotagesToFail > 1">This quest only fails with two Sabotages.</p>
           </div>
         </div>
 
@@ -17,73 +19,56 @@
           >
             <button
               v-if="!result.revealed"
-              :class="['sim-reveal-button-' + index, 'btn btn-secondary btn py-3 btn-block']"
+              :class="['sim-reveal-button-' + index, 'btn btn-secondary btn py-3 w-100']"
               v-on:click="revealQuestVote(index)"
               :disabled="!playerIsOrganiser"
             >Reveal</button>
             <button
               v-if="result.revealed && result.choice === 'SUCCEED'"
-              class="btn btn-info btn py-3 btn-block"
+              class="btn btn-info btn py-3 w-100"
               disabled
             >Succeed</button>
             <button
               v-if="result.revealed && result.choice === 'SABOTAGE'"
-              class="btn btn-danger btn py-3 btn-block"
+              class="btn btn-danger btn py-3 w-100"
               disabled
             >Sabotage</button>
           </div>
         </div>
       </div>
-      <div class="card-footer d-none d-lg-block">
-        <ReadyButton
-          :isPlayerReady="isPlayerReady"
-          :disabled="questResult == ''"
-          @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
-        />
-      </div>
-    </div>
-    <div class="fixed-bottom">
-      <div class="card bg-primary rounded-0 d-none d-block d-lg-none">
-        <div class="card-body pb-5">
-          <ReadyButton
-            :isPlayerReady="isPlayerReady"
-            @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
-            :disabled="questResult == ''"
-          />
-        </div>
-      </div>
+      <ActionBar
+        :label="playerIsOrganiser ? 'Continue' : ''"
+        :disabled="questResult == ''"
+        :text="waitingText"
+        @action="$emit('player-ready')"
+      />
     </div>
   </div>
 </template>
 
 <script>
-import ReadyButton from "@/components/common/ReadyButton.vue";
+import ActionBar from "@/components/common/ActionBar.vue";
+
 export default {
-  emits: ["player-not-ready", "player-ready", "reveal-quest-vote"],
+  emits: ["player-ready", "reveal-quest-vote"],
   name: "QuestResultReveal",
-  components: { ReadyButton },
+  components: { ActionBar },
   props: {
     playerIsOrganiser: Boolean,
     organiserName: String,
     results: Array,
     questResult: String,
-    isPlayerReady: Boolean
+    sabotagesToFail: Number,
+    waitingText: String
   },
   methods: {
-    revealQuestVote: function(index) {
+    revealQuestVote(index) {
       this.$emit("reveal-quest-vote", index);
-    },
-    resultOffset: function() {
-      switch (this.results.length) {
-        case 2:
-          return 2;
-        case 4:
-          return 1;
-      }
     }
   }
 };
 </script>
+
 <style scoped>
 .btn-danger:disabled,
 .btn-info:disabled {

@@ -6,15 +6,15 @@
           <div class="card-body" style="padding-bottom:0">
             <div class="row">
               <div class="col-lg-6 col-md-12 mb-3">
-                <button type="button" class="btn btn-info btn-block" :disabled="!isRoomOwner">
+                <button type="button" class="btn btn-info w-100" :disabled="!isRoomOwner">
                   Merlin
-                  <br />Knows which team each player is in
+                  <br />Knows who is Evil
                 </button>
               </div>
               <div class="col-lg-6 col-md-12 mb-3">
-                <button type="button" class="btn btn-danger btn-block" :disabled="!isRoomOwner">
+                <button type="button" class="btn btn-danger w-100" :disabled="!isRoomOwner">
                   Assassin
-                  <br />Has an opportunity to steal the win
+                  <br />Can win for Evil by identifying Merlin
                 </button>
               </div>
             </div>
@@ -23,33 +23,33 @@
                 <button
                   v-on:click="percivalEnabled(!room.game.settings.percivalEnabled)"
                   type="button"
-                  v-bind:class="['btn border-secondary btn-block text-white', (room && room.game.settings.percivalEnabled ? 'btn-info border-info' : '')]"
+                  v-bind:class="['btn border-secondary w-100 text-white', (room && room.game.settings.percivalEnabled ? 'btn-info border-info' : '')]"
                   :disabled="!isRoomOwner"
                 >
                   Percival
-                  <br />Knows Merlin's identity
+                  <br />{{room.game.settings.morganaEnabled ? 'Sees Merlin and Morgana, but not which is which' : 'Knows who Merlin is'}}
                 </button>
               </div>
               <div class="col-md-12 col-lg-4 mb-3">
                 <button
                   v-on:click="morganaEnabled(!room.game.settings.morganaEnabled)"
                   type="button"
-                  v-bind:class="['btn border-secondary btn-block text-white', (room && room.game.settings.morganaEnabled ? 'btn-danger border-danger' : '')]"
+                  v-bind:class="['btn border-secondary w-100 text-white', (room && room.game.settings.morganaEnabled ? 'btn-danger border-danger' : '')]"
                   :disabled="!isRoomOwner || (room.game.settings.oberonEnabled && players.length < 7)"
                 >
                   Morgana
-                  <br />Disguised as Merlin
+                  <br />Appears as Merlin to Percival
                 </button>
               </div>
               <div class="col-md-12 col-lg-4 mb-3">
                 <button
                   v-on:click="oberonEnabled(!room.game.settings.oberonEnabled)"
                   type="button"
-                  v-bind:class="['btn border-secondary btn-block text-white', (room && room.game.settings.oberonEnabled ? 'btn-danger border-danger' : '')]"
+                  v-bind:class="['btn border-secondary w-100 text-white', (room && room.game.settings.oberonEnabled ? 'btn-danger border-danger' : '')]"
                   :disabled="!isRoomOwner || (room.game.settings.morganaEnabled && players.length < 7)"
                 >
                   Oberon
-                  <br />Invisible to all but Merlin
+                  <br />Evil, but unknown to the other Evil players
                 </button>
               </div>
             </div>
@@ -59,11 +59,11 @@
                 <button
                   v-on:click="questLogEnabled(!room.game.settings.questLogEnabled)"
                   type="button"
-                  v-bind:class="['btn border-secondary btn-block text-white', (room && room.game.settings.questLogEnabled ? 'btn-secondary border-secondary text-dark' : '')]"
+                  v-bind:class="['btn border-secondary w-100', (room && room.game.settings.questLogEnabled ? 'btn-secondary text-dark' : 'text-white')]"
                   :disabled="!isRoomOwner"
                 >
-                  Quest Log
-                  <br />Show quest history
+                  Vote history
+                  <br />Show who proposed and approved every team
                 </button>
               </div>
             </div>
@@ -107,7 +107,7 @@
               </div>
               <div class="col-6">
                 <button
-                  class="btn btn-block btn-secondary"
+                  class="btn w-100 btn-secondary"
                   @click="share"
                 >{{copied ? 'Copied!' : 'Share'}}</button>
               </div>
@@ -117,7 +117,7 @@
       </div>
     </div>
     <div class="fixed-bottom">
-      <div class="card bg-primary rounded-0 d-none d-block d-md-none pb-5">
+      <div class="card bg-primary rounded-0 d-block d-md-none pb-5">
         <div class="card-body">
           <div class="row">
             <div class="col-12 col-md-6 pb-3">
@@ -125,7 +125,7 @@
             </div>
             <div class="col-12 col-md-3">
               <button
-                class="btn btn-block btn-secondary"
+                class="btn w-100 btn-secondary"
                 @click="share"
               >{{copied ? 'Copied!' : 'Share'}}</button>
             </div>
@@ -133,21 +133,17 @@
         </div>
       </div>
     </div>
-    <div class="row d-none d-md-block">
-      <Footer />
-    </div>
   </div>
 </template>
 
 <script>
 import ReadyButton from "@/components/common/ReadyButton.vue";
 import PlayerReadyBar from "@/components/common/PlayerReadyBar.vue";
-import Footer from "@/components/common/Footer.vue";
 
 export default {
   emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "quest-log-enabled"],
   name: "Lobby",
-  components: { ReadyButton, PlayerReadyBar, Footer },
+  components: { ReadyButton, PlayerReadyBar },
   props: {
     minPlayers: Number,
     playerId: String,

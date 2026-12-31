@@ -39,7 +39,12 @@ class NextQuest {
       this.avalon.questLogs[indexOfCurrentQuestLog + 1].organiserId = nextOrganiser.id;
     }
     const avalonRules = new AvalonRules(allPlayers.players.length);
-    this.avalon.currentQuest = this.avalon.currentQuest.startNextQuest(nextOrganiser.id, avalonRules.numberOfPlayersRequiredForQuest(this.avalon.currentQuest.id));
+    const nextQuest = this.avalon.currentQuest.id; // ids start at 1, the rules count from 0
+    this.avalon.currentQuest = this.avalon.currentQuest.startNextQuest(
+      nextOrganiser.id,
+      avalonRules.numberOfPlayersRequiredForQuest(nextQuest),
+      avalonRules.numberOfSabotagesToFailQuest(nextQuest)
+    );
 
     const updatedAllPlayers = allPlayers.resetReadyStatuses().resetVotes();
     updatedAllPlayers.save(store);

@@ -10,10 +10,10 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
-        // Bootstrap 4 uses Sass features that newer versions drop. Keep Sass
-        // at 1.x until Bootstrap is replaced.
+        // Bootstrap 5 does not compile with Sass 2, and Vite 8 only accepts
+        // Sass 1. Keep Sass at 1.x until both support it.
         quietDeps: true,
-        silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'slash-div', 'abs-percent']
+        silenceDeprecations: ['import']
       }
     }
   },

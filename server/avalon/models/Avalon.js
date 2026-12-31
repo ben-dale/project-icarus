@@ -8,10 +8,18 @@ const RestartQuestState = require('../states/RestartQuestState');
 const ProposalResultState = require('../states/ProposalResultState');
 const BasicState = require('../states/BasicState');
 
+const copyProposal = (proposal) => ({
+  ...proposal,
+  playerIds: proposal.playerIds.slice(),
+  approvedIds: proposal.approvedIds.slice(),
+  rejectedIds: proposal.rejectedIds.slice()
+});
+
 class Avalon {
 
   fromRawObject(obj) {
     this.questLogs = obj.questLogs.map(ql => new QuestLog().fromRawObject(ql));
+    this.proposals = (obj.proposals || []).map(copyProposal); // missing in older saved rooms
     this.settings = new Settings().fromRawObject(obj.settings);
     this.currentQuest = new CurrentQuest().fromRawObject(obj.currentQuest);
     this.screen = obj.screen;
@@ -29,6 +37,7 @@ class Avalon {
     avalon.currentQuest = this.currentQuest.copy();
     avalon.settings = this.settings.copy();
     avalon.questLogs = this.questLogs.map(ql => ql.copy());
+    avalon.proposals = this.proposals.map(copyProposal);
     avalon.result = this.result;
     return avalon;
   }
@@ -40,8 +49,16 @@ class Avalon {
     this.currentQuest = new CurrentQuest().init('');
     this.settings = new Settings().init();
     this.questLogs = [];
+    this.proposals = [];
     this.result = '';
     return this;
+  }
+
+  // A new game that is still in the lobby, with the same settings.
+  backToLobby() {
+    const avalon = new Avalon().init();
+    avalon.settings = this.settings.copy();
+    return avalon;
   }
 
   // TODO remove mutation from this and have each block return new instance of Avalon
@@ -89,22 +106,48 @@ class Avalon {
     return this;
   }
 
-  // Whether a player has done what this step needs from them.
-  canBeReady(player) {
+  // Whether the current step needs something from this player.
+  mustAct(player) {
     if (this.screen != 'GAME') {
       return true;
     }
     switch (this.state) {
       case 'QUEST_PROPOSING':
-        return player.id != this.currentQuest.organiserId || this.currentQuest.proposedPlayerIds.length == this.currentQuest.requiredPlayers;
-      case 'QUEST_PROPOSAL':
-        return player.vote != '';
+      case 'QUEST_PROPOSAL_RESULT':
+      case 'QUEST_RESULT_REVEAL':
+        return player.id == this.currentQuest.organiserId;
       case 'QUEST_STARTED':
-        return player.vote != '' || !this.currentQuest.hasProposedPlayerId(player.id);
+        return this.currentQuest.hasProposedPlayerId(player.id);
+      case 'MERLIN_ID':
+        return player.role == 'ASSASSIN';
+      default:
+        return true;
+    }
+  }
+
+  // The ids of the players who still have to act before the game moves on.
+  waitingFor(allPlayers) {
+    return allPlayers.filter(p => this.mustAct(p) && !p.ready).map(p => p.id);
+  }
+
+  // Whether a player has done what this step needs from them.
+  canBeReady(player) {
+    if (!this.mustAct(player)) {
+      return false;
+    }
+    if (this.screen != 'GAME') {
+      return true;
+    }
+    switch (this.state) {
+      case 'QUEST_PROPOSING':
+        return this.currentQuest.proposedPlayerIds.length == this.currentQuest.requiredPlayers;
+      case 'QUEST_PROPOSAL':
+      case 'QUEST_STARTED':
+        return player.vote != '';
       case 'QUEST_RESULT_REVEAL':
         return this.allQuestVotesAreRevealed();
       case 'MERLIN_ID':
-        return player.role != 'ASSASSIN' || this.currentQuest.proposedPlayerIds.length == 1;
+        return this.currentQuest.proposedPlayerIds.length == 1;
       default:
         return true;
     }
@@ -119,8 +162,9 @@ class Avalon {
     return this.isAwaiting('QUEST_PROPOSING', player) && player.id == this.currentQuest.organiserId;
   }
 
-  canVoteOnProposal(player) {
-    return this.isAwaiting('QUEST_PROPOSAL', player);
+  // May be changed until the last vote is in.
+  canVoteOnProposal() {
+    return this.screen == 'GAME' && this.state == 'QUEST_PROPOSAL';
   }
 
   canVoteOnQuest(player) {
@@ -142,6 +186,7 @@ class Avalon {
       copy.currentQuest = copy.currentQuest.withResult();
       const indexOfCurrentQuestLog = copy.questLogs.map(ql => ql.id).indexOf(copy.currentQuest.id);
       copy.questLogs[indexOfCurrentQuestLog].result = copy.currentQuest.result;
+      copy.questLogs[indexOfCurrentQuestLog].sabotages = copy.currentQuest.votes.filter(v => v.choice == 'SABOTAGE').length;
     }
     return copy;
   }

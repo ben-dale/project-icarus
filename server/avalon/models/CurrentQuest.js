@@ -3,6 +3,7 @@ class CurrentQuest {
   fromRawObject(obj) {
     this.id = obj.id;
     this.requiredPlayers = obj.requiredPlayers;
+    this.sabotagesToFail = obj.sabotagesToFail || 1; // missing in older saved rooms
     this.disagreements = obj.disagreements;
     this.organiserId = obj.organiserId;
     this.proposedPlayerIds = obj.proposedPlayerIds.slice();
@@ -15,6 +16,7 @@ class CurrentQuest {
   init(organiserId) {
     this.id = 1;
     this.requiredPlayers = 0;
+    this.sabotagesToFail = 1;
     this.disagreements = 0;
     this.organiserId = organiserId;
     this.proposedPlayerIds = [];
@@ -28,6 +30,7 @@ class CurrentQuest {
     let currentQuest = new CurrentQuest();
     currentQuest.id = this.id;
     currentQuest.requiredPlayers = this.requiredPlayers;
+    currentQuest.sabotagesToFail = this.sabotagesToFail;
     currentQuest.disagreements = this.disagreements;
     currentQuest.organiserId = this.organiserId;
     currentQuest.proposedPlayerIds = this.proposedPlayerIds.slice();
@@ -113,7 +116,7 @@ class CurrentQuest {
     if (copy.votes.filter(v => !v.revealed).length > 0) {
       return copy;
     }
-    const failedQuest = copy.votes.filter(v => v.choice == 'SABOTAGE').length > 0;
+    const failedQuest = copy.votes.filter(v => v.choice == 'SABOTAGE').length >= copy.sabotagesToFail;
     failedQuest ? copy.result = 'FAIL' : copy.result = 'SUCCEED';
     return copy;
   }
@@ -122,11 +125,12 @@ class CurrentQuest {
     return this.votes.filter(v => v.revealed).length == this.votes.length;
   }
 
-  startNextQuest(organiserId, requiredPlayers) {
+  startNextQuest(organiserId, requiredPlayers, sabotagesToFail = 1) {
     const copy = this.copy();
     copy.organiserId = organiserId;
     copy.id = copy.id + 1;
     copy.requiredPlayers = requiredPlayers;
+    copy.sabotagesToFail = sabotagesToFail;
     copy.votes = [];
     copy.result = '';
     copy.proposedPlayerIds = [];

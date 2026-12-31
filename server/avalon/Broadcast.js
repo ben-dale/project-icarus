@@ -44,7 +44,7 @@ function visitorRoom(room) {
   return view;
 }
 
-function publicRoom(room, { withAssassinsChoice = false } = {}) {
+function publicRoom(room, { withAssassinsChoice = false, waitingFor = [] } = {}) {
   const currentQuest = room.game.currentQuest.withOnlyRevealedVotes();
   if (room.game.state == 'MERLIN_ID' && !withAssassinsChoice) {
     currentQuest.proposedPlayerIds = [];
@@ -62,6 +62,8 @@ function publicRoom(room, { withAssassinsChoice = false } = {}) {
       result: room.game.result,
       settings: room.game.settings,
       questLogs: room.game.questLogs,
+      proposals: room.game.settings.questLogEnabled ? room.game.proposals : [],
+      waitingFor,
       currentQuest
     }
   };
@@ -73,12 +75,13 @@ function broadcast(io, room, allPlayers) {
   allPlayers.forEach(p => io.to(p.id).emit('player-assigned', privatePlayer(p)));
   io.to(room.id).emit('players-updated', publicPlayers(room.game, allPlayers));
 
+  const waitingFor = room.game.waitingFor(allPlayers);
   const assassin = room.game.state == 'MERLIN_ID' && allPlayers.players.find(p => p.role == 'ASSASSIN');
   if (assassin) {
-    io.to(room.id).except(assassin.id).emit('room-updated', publicRoom(room));
-    io.to(assassin.id).emit('room-updated', publicRoom(room, { withAssassinsChoice: true }));
+    io.to(room.id).except(assassin.id).emit('room-updated', publicRoom(room, { waitingFor }));
+    io.to(assassin.id).emit('room-updated', publicRoom(room, { withAssassinsChoice: true, waitingFor }));
   } else {
-    io.to(room.id).emit('room-updated', publicRoom(room));
+    io.to(room.id).emit('room-updated', publicRoom(room, { waitingFor }));
   }
 }
 

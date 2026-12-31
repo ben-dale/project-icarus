@@ -1,5 +1,5 @@
 <template>
-  <div class="col-12 col-md-8 offset-md-2">
+  <div class="col-12 col-md-8 offset-md-2 mobile-bottom-page-padding">
     <div class="row pb-2 pt-3">
       <div class="col-12">
         <div class="mb-2">
@@ -11,56 +11,56 @@
         </div>
       </div>
     </div>
-    <div v-if="game.settings.questLogEnabled" class="row">
-      <QuestLog
-        :questLog="game.questLogs"
-        :players="players"
-        :disagreements="game.currentQuest.disagreements"
-      />
-    </div>
-    <hr v-if="game.settings.questLogEnabled" class="border border-primary" />
+    <Board class="mb-3" :game="game" :players="players" />
+    <VoteHistory v-if="game.settings.questLogEnabled" class="mb-3" :proposals="game.proposals" :players="players" />
+    <RolePeek
+      v-if="game.state != 'GAME_OVER'"
+      class="mb-3"
+      :team="team"
+      :role="role"
+      :settings="game.settings"
+      :metadata="metadata"
+      :players="players"
+    />
     <div v-if="game.state == 'QUEST_PROPOSING' && !playerIsOrganiser" class="row">
       <Waiting
-        :lines="['There are five quests to complete. Each quest has a nominated player that acts as the quest\'s leader.', currentOrganiser.name + ' is the current quest leader and is choosing a team for Quest ' + game.currentQuest.id +  '.']"
-        :isPlayerReady="isPlayerReady"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        :lines="['There are up to five quests. The leader proposes a team, and the next player becomes the leader after every quest and every rejected team.', currentOrganiser.name + ' is the current leader and is choosing a team for Quest ' + game.currentQuest.id +  '.']"
+        :waitingText="waitingText"
       />
     </div>
     <div v-if="game.state == 'QUEST_PROPOSING' && playerIsOrganiser" class="row">
       <PlayerSelection
         :body="[
-          'There are five quests to complete. You are tasked with proposing a team for Quest ' +game.currentQuest.id+'. Your proposal will be put to a majority vote when everyone is ready.',
+          'You are the leader and propose a team for Quest ' + game.currentQuest.id + '. Everyone then votes on your proposal. If it is rejected, the next player becomes the leader.',
           'Select ' + game.currentQuest.requiredPlayers + ' players to send on Quest ' +game.currentQuest.id+'.'
         ]"
         :players="players"
         :proposedPlayerIds="game.currentQuest.proposedPlayerIds"
         :requiredPlayers="game.currentQuest.requiredPlayers"
-        :isPlayerReady="isPlayerReady"
         :onPlayerSelected="(playerId) => $emit('propose-player-for-quest', playerId)"
         :onPlayerDeselected="(playerId) => $emit('unpropose-player-for-quest', playerId)"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        buttonText="Propose team"
+        @confirm="$emit('player-ready')"
       />
     </div>
     <div v-if="game.state == 'QUEST_PROPOSAL'" class="row">
       <QuestProposalVoteInput
         :organiser="currentOrganiser.name"
         :names="proposedQuestMemberNames"
-        :isPlayerReady="isPlayerReady"
+        :disagreements="game.currentQuest.disagreements"
         :vote="vote"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
         @player-approve-proposal="$emit('player-approve-proposal', $event)"
+        :waitingText="waitingText"
       />
     </div>
     <div v-if="game.state == 'QUEST_PROPOSAL_RESULT'" class="row">
       <QuestProposalVoteResult
         :players="players"
         :proposalAccepted="game.currentQuest.proposalAccepted"
-        :isPlayerReady="isPlayerReady"
+        :names="proposedQuestMemberNames"
+        :canContinue="playerIsOrganiser"
         @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        :waitingText="waitingText"
       />
     </div>
 
@@ -69,10 +69,8 @@
       v-if="game.state == 'QUEST_STARTED' && !game.currentQuest.proposedPlayerIds.includes(playerId)"
     >
       <Waiting
-        :lines="['The quest is underway!', 'The result of the quest will be revealed when the quest has been completed and everyone is ready.']"
-        :isPlayerReady="isPlayerReady"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        :lines="['The quest is underway!', 'The result will be revealed when everyone on the quest has made their choice.']"
+        :waitingText="waitingText"
       />
     </div>
 
@@ -83,11 +81,10 @@
       <QuestOutcomeVoteInput
         :names="proposedQuestPlayerNames"
         :isEvil="team == 'EVIL'"
-        :isPlayerReady="isPlayerReady"
+        :sabotagesToFail="game.currentQuest.sabotagesToFail"
         :vote="vote"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
         @player-succeed-quest="$emit('player-succeed-quest', $event)"
+        :waitingText="waitingText"
       />
     </div>
 
@@ -97,61 +94,55 @@
         :playerIsOrganiser="playerIsOrganiser"
         :results="game.currentQuest.votes"
         :questResult="game.currentQuest.result"
-        :isPlayerReady="isPlayerReady"
+        :sabotagesToFail="game.currentQuest.sabotagesToFail"
         @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
         @reveal-quest-vote="$emit('reveal-quest-vote', $event)"
+        :waitingText="waitingText"
       />
     </div>
 
     <div v-if="game.state == 'MERLIN_ID' && role == 'ASSASSIN'" class="row">
       <PlayerSelection
         :body="[
-          'Your identity has been revealed to all players. You may now discuss openly with your team members who you believe Merlin is.', 
-          'If you manage to successfully identify Merlin you will steal the win.'
+          'Good has completed three quests. The Evil players have been revealed to everyone and may now openly discuss who Merlin is.',
+          'Choose who you believe Merlin is. If you are right, Evil wins.'
         ]"
         :players="players.filter(p => p.team === 'GOOD')"
         :proposedPlayerIds="game.currentQuest.proposedPlayerIds"
         :requiredPlayers="1"
-        :isPlayerReady="isPlayerReady"
         :onPlayerSelected="(playerId) => $emit('select-merlin-for-id', playerId)"
         :onPlayerDeselected="(playerId) => $emit('unselect-merlin-for-id', playerId)"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        buttonText="Confirm"
+        @confirm="$emit('player-ready')"
       />
     </div>
     <div v-if="game.state == 'MERLIN_ID' && role != 'ASSASSIN'" class="row">
       <Waiting
-        :lines="[players.filter(p => p.team == 'EVIL').map(p => p.name).join(', ') + ' are in Evil and now may openly discuss who they believe Merlin is.', players.find(p => p.role == 'ASSASSIN').name + ' is the Assassin. Their choice will be visible when everyone is ready.']"
-        :isPlayerReady="isPlayerReady"
-        @player-ready="$emit('player-ready')"
-        @player-not-ready="$emit('player-not-ready')"
+        :lines="[players.filter(p => p.team == 'EVIL').map(p => p.name).join(', ') + ' are Evil and may now openly discuss who they believe Merlin is.', players.find(p => p.role == 'ASSASSIN').name + ' is the Assassin and chooses one player. If that player is Merlin, Evil wins. The result is shown right after.']"
+        :waitingText="waitingText"
       />
     </div>
 
-    <div v-if="game.state == 'GAME_OVER' && game.result == 'EVIL'" class="row">
+    <div v-if="game.state == 'GAME_OVER'" class="row">
       <Outcome
-        winner="EVIL"
-        outcome="Evil has taken the win!"
-        buttonText="Play Again"
+        :winner="game.result"
+        :outcome="outcome"
+        :chosenName="assassinsChoice"
+        :players="players"
+        :isOwner="isOwner"
         :isPlayerReady="isPlayerReady"
+        :waitingText="waitingText"
         @player-ready="$emit('player-ready')"
-      />
-    </div>
-    <div v-if="game.state == 'GAME_OVER' && game.result == 'GOOD'" class="row">
-      <Outcome
-        winner="GOOD"
-        outcome="The Assassin was not able to identify Merlin. Good has taken the win!"
-        buttonText="Play Again"
-        :isPlayerReady="isPlayerReady"
-        @player-ready="$emit('player-ready')"
+        @end-game="$emit('end-game')"
       />
     </div>
   </div>
 </template>
 
 <script>
-import QuestLog from "@/components/avalon/QuestLog.vue";
+import Board from "@/components/avalon/Board.vue";
+import VoteHistory from "@/components/avalon/VoteHistory.vue";
+import RolePeek from "@/components/avalon/RolePeek.vue";
 import QuestResultReveal from "@/components/avalon/QuestResultReveal.vue";
 import QuestProposalVoteInput from "@/components/avalon/QuestProposalVoteInput.vue";
 import QuestOutcomeVoteInput from "@/components/avalon/QuestOutcomeVoteInput.vue";
@@ -160,11 +151,12 @@ import QuestProposalVoteResult from "@/components/avalon/QuestProposalVoteResult
 import PlayerReadyBar from "@/components/common/PlayerReadyBar.vue";
 import Waiting from "@/components/common/Waiting.vue";
 import PlayerSelection from "@/components/common/PlayerSelection.vue";
+import { joinNames, namesOf } from "@/names";
 
 export default {
   emits: [
     "player-ready",
-    "player-not-ready",
+    "end-game",
     "player-approve-proposal",
     "player-succeed-quest",
     "reveal-quest-vote",
@@ -174,7 +166,9 @@ export default {
     "unselect-merlin-for-id"
   ],
   components: {
-    QuestLog,
+    Board,
+    VoteHistory,
+    RolePeek,
     QuestResultReveal,
     QuestProposalVoteInput,
     QuestOutcomeVoteInput,
@@ -191,6 +185,8 @@ export default {
     team: String,
     role: String,
     vote: String,
+    metadata: Array,
+    isOwner: Boolean,
     isPlayerReady: Boolean
   },
   computed: {
@@ -199,6 +195,29 @@ export default {
     },
     currentOrganiser: function() {
       return this.players.find(o => o.id == this.game.currentQuest.organiserId);
+    },
+    waitingText: function() {
+      const names = namesOf(this.players, this.game.waitingFor);
+      return names.length > 0 ? `Waiting for ${joinNames(names)}.` : "";
+    },
+    goodCompletedQuests: function() {
+      return this.game.questLogs.filter(log => log.result == "SUCCEED").length >= 3;
+    },
+    // Only if the game got as far as the Assassin's guess.
+    assassinsChoice: function() {
+      return this.goodCompletedQuests ? this.proposedQuestMemberNames[0] : undefined;
+    },
+    outcome: function() {
+      if (this.game.result == "GOOD") {
+        return "The Assassin was not able to identify Merlin. Good has taken the win!";
+      }
+      let reason = "Three quests have failed.";
+      if (this.goodCompletedQuests) {
+        reason = "The Assassin identified Merlin.";
+      } else if (this.game.currentQuest.disagreements >= 5) {
+        reason = "Five teams in a row were rejected.";
+      }
+      return `${reason} Evil has taken the win!`;
     },
     proposedQuestPlayerNames: function() {
       let names = [];

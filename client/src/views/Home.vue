@@ -15,15 +15,11 @@
         />
       </div>
     </div>
-    <div class="row">
-      <Footer />
-    </div>
   </div>
 </template>
 
 <script>
 import GameOption from "@/components/index/GameOption.vue";
-import Footer from "@/components/common/Footer.vue";
 import Title from "@/components/index/Title.vue";
 import { socket } from "@/socket";
 
@@ -31,7 +27,6 @@ export default {
   name: "Home",
   components: {
     GameOption,
-    Footer,
     Title
   },
   created() {

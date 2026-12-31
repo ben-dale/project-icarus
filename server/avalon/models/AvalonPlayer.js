@@ -42,6 +42,11 @@ class AvalonPlayer extends Player {
     return copy;
   }
 
+  // Keeps the seat and forgets everything about the game.
+  backToLobby() {
+    return new AvalonPlayer().init(this.id, this.name, this.roomId).withToken(this.token);
+  }
+
   clearVote() {
     const copy = this.copy();
     copy.vote = '';

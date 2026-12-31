@@ -22,7 +22,7 @@ test('with Morgana enabled', () => {
   expect(settings.oberonEnabled).toBe(false);
   expect(settings.percivalEnabled).toBe(false);
   expect(settings.morganaEnabled).toBe(true);
-  expect(settings.questLogEnabled).toBe(false);
+  expect(settings.questLogEnabled).toBe(true);
 });
 
 test('with Oberon enabled', () => {
@@ -31,7 +31,7 @@ test('with Oberon enabled', () => {
   expect(settings.oberonEnabled).toBe(true);
   expect(settings.percivalEnabled).toBe(false);
   expect(settings.morganaEnabled).toBe(false);
-  expect(settings.questLogEnabled).toBe(false);
+  expect(settings.questLogEnabled).toBe(true);
 });
 
 test('with Percival enabled', () => {
@@ -40,7 +40,7 @@ test('with Percival enabled', () => {
   expect(settings.oberonEnabled).toBe(false);
   expect(settings.percivalEnabled).toBe(true);
   expect(settings.morganaEnabled).toBe(false);
-  expect(settings.questLogEnabled).toBe(false);
+  expect(settings.questLogEnabled).toBe(true);
 });
 
 test('with quest log enabled', () => {

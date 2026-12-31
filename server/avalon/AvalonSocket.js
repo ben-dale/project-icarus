@@ -40,6 +40,7 @@ class AvalonSocket {
     on('player-rejoined', this.playerRejoined);
     on('player-updated', this.playerUpdated);
     on('room-updated', this.roomUpdated);
+    on('game-ended', this.gameEnded);
     on('disconnect', this.playerDisconnected);
   }
 
@@ -106,6 +107,11 @@ class AvalonSocket {
       return;
     }
     const player = new AvalonPlayer().init(newPlayerId(), name.trim().substring(0, 8), room.id).withToken(newToken());
+    const taken = new AllPlayers().load(this.store, room.playerIds).filter(p => p.name.toLowerCase() == player.name.toLowerCase());
+    if (taken.length > 0) {
+      socket.emit('join-failed', { reason: 'name' });
+      return;
+    }
     return this.seat(socket, room.addPlayerId(player.id), player);
   }
 
@@ -176,25 +182,24 @@ class AvalonSocket {
     return this.advance(room.disconnectPlayer(playerId));
   }
 
-  // Saves the room, and moves on to the next step if everyone is ready.
+  // Saves the room, and moves on once nobody has to act any more. A running
+  // game does not need everyone connected, only those who have to act.
   advance(room) {
     const allPlayers = new AllPlayers().load(this.store, room.playerIds);
-    if (allPlayers.areReady() && room.hasEnoughPlayers() && room.disconnectedPlayerIds.length == 0) {
+    const canGoOn = room.game.closed || room.disconnectedPlayerIds.length == 0;
+    if (room.game.waitingFor(allPlayers).length == 0 && room.hasEnoughPlayers() && canGoOn) {
       room = room.next(this.store, allPlayers);
     }
     room.save(this.store);
     return room.id;
   }
 
-  // The sender's room and player, or null while the game is paused.
+  // The sender's room and player, or null for someone without a seat.
   sender(socket) {
     const { playerId, roomId } = socket.data;
     const room = roomId && new AvalonRoom().load(this.store, roomId);
     const player = room && room.hasPlayerId(playerId) && new AvalonPlayer().load(this.store, playerId);
-    if (!player || (room.game.closed && room.disconnectedPlayerIds.length > 0)) {
-      return null;
-    }
-    return { room, player };
+    return player ? { room, player } : null;
   }
 
   playerUpdated(socket, data) {
@@ -205,10 +210,18 @@ class AvalonSocket {
     const { room } = sender;
     let { player } = sender;
 
-    if (has(data, 'approveProposal') && room.game.canVoteOnProposal(player)) {
+    // A vote that comes too late, such as a double tap, is ignored as a whole.
+    // Its ready must not count for the next step.
+    if (has(data, 'approveProposal')) {
+      if (!room.game.canVoteOnProposal()) {
+        return;
+      }
       player = player.withProposalApproved(data.approveProposal === true);
     }
-    if (has(data, 'succeedQuest') && room.game.canVoteOnQuest(player)) {
+    if (has(data, 'succeedQuest')) {
+      if (!room.game.canVoteOnQuest(player)) {
+        return;
+      }
       player = player.withSucceedQuest(data.succeedQuest === true);
     }
     if (has(data, 'ready')) {
@@ -253,6 +266,29 @@ class AvalonSocket {
       room.game = game.revealVote(quest.voteToReveal);
     }
 
+    room.save(this.store);
+    return room.id;
+  }
+
+  // Returns to the lobby when someone is missing, or after a game to change the
+  // roles or the players. Missing players lose their seat and can join again.
+  gameEnded(socket) {
+    const sender = this.sender(socket);
+    if (!sender) {
+      return;
+    }
+    const { player } = sender;
+    let { room } = sender;
+    const isOver = room.game.state == 'GAME_OVER' && player.id == room.ownerId;
+    if (!room.game.closed || (room.disconnectedPlayerIds.length == 0 && !isOver)) {
+      return;
+    }
+    room.disconnectedPlayerIds.forEach(id => {
+      this.store.delete('player', id);
+      room = room.disconnectPlayer(id);
+    });
+    new AllPlayers().load(this.store, room.playerIds).forEach(p => p.backToLobby().save(this.store));
+    room.game = room.game.backToLobby();
     room.save(this.store);
     return room.id;
   }

@@ -15,6 +15,15 @@ class ProposalResult {
       this.avalon.questLogs[indexOfCurrentQuestLog].playerIds = this.avalon.currentQuest.proposedPlayerIds.slice();
     }
 
+    this.avalon.proposals.push({
+      questId: this.avalon.currentQuest.id,
+      leaderId: this.avalon.currentQuest.organiserId,
+      playerIds: this.avalon.currentQuest.proposedPlayerIds.slice(),
+      approvedIds: allPlayers.filter(p => p.vote == 'APPROVE').map(p => p.id),
+      rejectedIds: allPlayers.filter(p => p.vote == 'REJECT').map(p => p.id),
+      accepted: this.avalon.currentQuest.proposalAccepted
+    });
+
     allPlayers.resetReadyStatuses().save(store);
   }
 }

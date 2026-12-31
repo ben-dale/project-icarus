@@ -211,3 +211,19 @@ test('starts next quest', () => {
   expect(currentQuest.votes).toStrictEqual([]);
   expect(currentQuest.result).toBe('');
 });
+
+test.each([[1, 'SUCCEED'], [2, 'FAIL']])('a quest that needs two sabotages with %i of them: %s', (sabotages, result) => {
+  let quest = new CurrentQuest().init('1').startNextQuest('2', 4, 2).restartQuest('3');
+  for (let i = 0; i < 4; i++) {
+    quest = i < sabotages ? quest.withSabotageVote() : quest.withSucceedVote();
+  }
+  for (let i = 0; i < 4; i++) {
+    quest = quest.revealVote(i);
+  }
+  expect(quest.withResult().result).toBe(result);
+});
+
+test('a room saved before the two sabotage rule fails with one', () => {
+  const { sabotagesToFail, ...saved } = new CurrentQuest().init('1');
+  expect(new CurrentQuest().fromRawObject(saved).sabotagesToFail).toBe(1);
+});

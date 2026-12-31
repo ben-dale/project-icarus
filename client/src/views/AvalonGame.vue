@@ -13,6 +13,7 @@
         <div class="row">
           <TextInput buttonText="Join" @submit="joinSession" :placeholder="'Name'" :length="8" />
         </div>
+        <p v-if="joinError == 'name'" class="text-light text-center mt-3">Someone in this game already has that name. Please choose another.</p>
       </div>
     </div>
     <div
@@ -38,30 +39,9 @@
       <RoomClosed />
     </div>
 
-    <div
-      v-if="isSeated && room.game.closed && room.disconnectedPlayerIds.length > 0"
-    >
-      <div class="row" v-for="player in getDisconnectedPlayers()" :key="player.id">
-        <div class="col-12 py-3 col-md-8 offset-md-2">
-          <div class="card bg-dark border border-primary">
-            <div class="card-body text-light text-center">
-              <p class="card-text">{{player.name}} has left the game.</p>
-              <p class="card-text">The game will resume when {{player.name}} rejoins the game.</p>
-              <p class="card-text">
-                They may rejoin the game using the code
-                <span
-                  class="bg-primary px-2 py-1"
-                >{{room.rejoinCodes[player.id]}}</span>
-              </p>
-            </div>
-            <div class="card-footer bg-primary">
-              <button
-                @click="copyLinkAndCode(player)"
-                :class="[(copiedId == player.id ? 'btn-primary' : 'btn-secondary'), 'btn btn-block']"
-              >{{copiedId == player.id ? 'Copied!' : 'Copy link + code'}}</button>
-            </div>
-          </div>
-        </div>
+    <div v-if="isSeated && room.game.closed && absentPlayers.length > 0" class="row">
+      <div class="col-12 pt-3 col-md-8 offset-md-2">
+        <AbsentPlayers :players="absentPlayers" :rejoinCodes="room.rejoinCodes" @end-game="endGame" />
       </div>
     </div>
     <div
@@ -84,7 +64,7 @@
     </div>
 
     <div
-      v-if="isSeated && room.game.screen == 'ROLE_REVEAL' && room.disconnectedPlayerIds.length == 0"
+      v-if="isSeated && room.game.screen == 'ROLE_REVEAL'"
       class="row"
     >
       <RoleReveal
@@ -100,7 +80,7 @@
     </div>
 
     <div
-      v-if="isSeated && room.game.screen == 'GAME' && room.disconnectedPlayerIds.length == 0"
+      v-if="isSeated && room.game.screen == 'GAME'"
       class="row"
     >
       <Game
@@ -109,7 +89,9 @@
         :team="team"
         :role="role"
         :vote="vote"
+        :metadata="metadata"
         :playerId="playerId"
+        :isOwner="playerId == room.ownerId"
         :isPlayerReady="isPlayerReady"
         @reveal-quest-vote="revealQuestVote"
         @propose-player-for-quest="proposePlayerForQuest"
@@ -117,7 +99,7 @@
         @select-merlin-for-id="selectMerlinForId"
         @unselect-merlin-for-id="unselectMerlinForId"
         @player-ready="readyUp"
-        @player-not-ready="notReady"
+        @end-game="endGame"
         @player-approve-proposal="playerApproveVote"
         @player-succeed-quest="playerSucceedQuest"
       />
@@ -131,25 +113,22 @@
       <RoomClosed message="This game is full." />
     </div>
 
-    <div class="row d-none d-lg-block">
-      <Footer />
-    </div>
   </div>
 </template>
 
 <script>
+import AbsentPlayers from "@/components/common/AbsentPlayers.vue";
 import RoomClosed from "@/components/common/RoomClosed.vue";
 import TextInput from "@/components/common/TextInput.vue";
 import Lobby from "@/components/common/Lobby.vue";
 import RoleReveal from "@/components/avalon/RoleReveal.vue";
 import Game from "@/components/avalon/Game.vue";
-import Footer from "@/components/common/Footer.vue";
 import { socket } from "@/socket";
 import { loadSeat, saveSeat } from "@/seat";
 
 export default {
   name: "AvalonGame",
-  components: { TextInput, Lobby, RoleReveal, Game, RoomClosed, Footer },
+  components: { AbsentPlayers, TextInput, Lobby, RoleReveal, Game, RoomClosed },
   props: {
     roomId: String
   },
@@ -157,14 +136,13 @@ export default {
     return {
       room: null,
       roomMissing: false,
-      joinError: null, // 'full' or 'code'
+      joinError: null, // 'full', 'name' or 'code'
       playerId: null, // set while this browser has a seat
       players: [],
       team: null,
       role: null,
       vote: null,
-      metadata: [],
-      copiedId: null
+      metadata: []
     };
   },
   computed: {
@@ -177,6 +155,9 @@ export default {
           this.room.playerIds.includes(this.playerId) &&
           this.getPlayerById(this.playerId)
       );
+    },
+    absentPlayers() {
+      return this.room.disconnectedPlayerIds.map(this.getPlayerById).filter(p => p);
     },
     isPlayerReady() {
       const player = this.getPlayerById(this.playerId);
@@ -233,11 +214,6 @@ export default {
         this.joinSession(this.name);
       }
     },
-    getDisconnectedPlayers() {
-      return this.room.disconnectedPlayerIds
-        .map(pid => this.getPlayerById(pid))
-        .filter(p => p);
-    },
     getPlayerById(playerId) {
       return this.players.find(p => p.id == playerId);
     },
@@ -276,6 +252,7 @@ export default {
     },
     joinSession(name) {
       this.name = name;
+      this.joinError = null;
       socket.emit("player-joined", { name, roomId: this.roomId });
     },
     rejoinSession(code) {
@@ -283,10 +260,10 @@ export default {
       socket.emit("player-rejoined", { code, roomId: this.roomId });
     },
     playerApproveVote(approve) {
-      socket.emit("player-updated", { approveProposal: approve });
+      socket.emit("player-updated", { approveProposal: approve, ready: true });
     },
     playerSucceedQuest(succeed) {
-      socket.emit("player-updated", { succeedQuest: succeed });
+      socket.emit("player-updated", { succeedQuest: succeed, ready: true });
     },
     readyUp() {
       socket.emit("player-updated", { ready: true });
@@ -294,12 +271,8 @@ export default {
     notReady() {
       socket.emit("player-updated", { ready: false });
     },
-    async copyLinkAndCode(player) {
-      await navigator.clipboard.writeText(
-        `Hey, ${player.name}! It looks like you left the game. Follow this link: ${window.location.href} and enter the code: ${this.room.rejoinCodes[player.id]}`
-      );
-      this.copiedId = player.id;
-      setTimeout(() => (this.copiedId = null), 1000);
+    endGame() {
+      socket.emit("game-ended");
     }
   }
 };

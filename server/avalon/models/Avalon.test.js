@@ -547,3 +547,14 @@ test('create instance from raw object', () => {
   expect(avalon.settings).toStrictEqual(new Settings().withMorganaEnabled(true).withOberonEnabled(true).withPercivalEnabled(true));
   expect(avalon.currentQuest).toStrictEqual(new CurrentQuest().init('393f93'));
 });
+
+test('a game saved before vote history existed can still be loaded', () => {
+  const saved = JSON.parse(JSON.stringify(new Avalon().init()));
+  delete saved.proposals;
+  saved.questLogs = [{ id: 1, requiredPlayers: 2, organiserId: '1', playerIds: [], result: '' }];
+
+  const avalon = new Avalon().fromRawObject(saved);
+
+  expect(avalon.proposals).toStrictEqual([]);
+  expect(avalon.questLogs[0]).toMatchObject({ sabotages: 0, sabotagesToFail: 1 });
+});

@@ -4,7 +4,7 @@ class Settings {
     this.morganaEnabled = false;
     this.percivalEnabled = false;
     this.oberonEnabled = false;
-    this.questLogEnabled = false;
+    this.questLogEnabled = true; // the history of proposed teams and votes
     return this;
   }
 

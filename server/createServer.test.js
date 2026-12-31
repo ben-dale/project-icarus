@@ -4,8 +4,6 @@ const path = require('node:path');
 const createServer = require('./createServer');
 const TestClient = require('./mocks/TestClient');
 
-const REQUIRED = [2, 3, 2, 3, 3]; // team sizes with five players
-
 let app, port, clients;
 
 async function start(options) {
@@ -60,27 +58,26 @@ async function started(options) {
 async function propose(players, team) {
   const leader = organiser(players);
   team.forEach(c => leader.quest({ playerIdToPropose: c.id }));
-  await leader.until(() => leader.room.game.currentQuest.proposedPlayerIds.length == team.length, 'team');
-  allReady(players);
+  leader.ready();
   await all(players, c => c.state('QUEST_PROPOSAL'));
 }
 
 async function vote(players, approve) {
-  players.forEach(c => { c.approve(approve); c.ready(); });
+  players.forEach(c => c.approve(approve));
   await all(players, c => c.state('QUEST_PROPOSAL_RESULT'));
-  allReady(players);
+  organiser(players).ready();
 }
 
-// Plays one quest up to the point where all votes are revealed.
-async function playQuest(players, { sabotage }) {
-  const size = REQUIRED[players[0].room.game.currentQuest.id - 1];
+// Plays one quest up to the point where all votes are revealed. Evil players on
+// the team sabotage it, at most as many as sabotages.
+async function playQuest(players, { sabotage, sabotages = sabotage ? Infinity : 0 }) {
+  const size = players[0].room.game.currentQuest.requiredPlayers;
   const evilFirst = [...players].sort((a, b) => a.me.team.localeCompare(b.me.team));
   const team = evilFirst.slice(0, size);
   await propose(players, team);
   await vote(players, true);
   await all(players, c => c.state('QUEST_STARTED'));
-  team.forEach(c => c.succeed(!(sabotage && c.me.team == 'EVIL')));
-  allReady(players);
+  team.forEach((c, i) => c.succeed(!(c.me.team == 'EVIL' && i < sabotages)));
   await all(players, c => c.state('QUEST_RESULT_REVEAL'));
   const leader = organiser(players);
   for (let i = 0; i < size; i++) {
@@ -92,14 +89,14 @@ async function playQuest(players, { sabotage }) {
 async function winThreeQuests(players) {
   for (let i = 0; i < 3; i++) {
     await playQuest(players, { sabotage: false });
-    allReady(players);
+    organiser(players).ready();
     await all(players, c => c.state(i < 2 ? 'QUEST_PROPOSING' : 'MERLIN_ID'));
   }
 }
 
 async function assassinate(players, target) {
   withRole(players, 'ASSASSIN').quest({ merlinIdToPropose: target.id });
-  allReady(players);
+  withRole(players, 'ASSASSIN').ready();
   await all(players, c => c.state('GAME_OVER'));
 }
 
@@ -125,6 +122,67 @@ describe('a full game', () => {
     players.filter(c => c.me.role == 'GUARD').forEach(c => expect(c.me.metadata).toStrictEqual([]));
   });
 
+  test('after a game only the owner can return everyone to the lobby', async () => {
+    const players = await started();
+    await winThreeQuests(players);
+    await assassinate(players, withRole(players, 'GUARD'));
+    players[1].endGame();
+    await players[1].settled();
+    expect(players[1].room.game.state).toBe('GAME_OVER');
+    players[0].endGame();
+    await all(players, c => c.until(() => c.room.game.screen == 'LOBBY', 'lobby'));
+    expect(players[1].room.game).toMatchObject({ closed: false, result: '', questLogs: [], proposals: [] });
+  });
+
+  test('keeps a history of every proposed team and vote', async () => {
+    const players = await started();
+    const [first, second] = [organiser(players).id, () => organiser(players).id];
+    const team = players.slice(0, 2);
+    await propose(players, team);
+    players.forEach((c, i) => c.approve(i == 0));
+    players[1].approve(true); // changed before the last vote, or ignored after it
+    await all(players, c => c.state('QUEST_PROPOSAL_RESULT'));
+    const [proposal] = players[0].room.game.proposals;
+    expect(proposal).toMatchObject({ questId: 1, leaderId: first, playerIds: team.map(c => c.id), accepted: false });
+    expect([...proposal.approvedIds, ...proposal.rejectedIds].sort()).toStrictEqual(players.map(c => c.id).sort());
+
+    organiser(players).ready();
+    await all(players, c => c.state('QUEST_PROPOSING'));
+    expect(second()).not.toBe(first);
+    await playQuest(players, { sabotage: true });
+    const { proposals, questLogs } = players[0].room.game;
+    expect(proposals.map(p => p.accepted)).toStrictEqual([false, true]);
+    expect(questLogs[0]).toMatchObject({ result: 'FAIL', sabotages: 2 });
+  });
+
+  test('a vote can be changed until the last one is in', async () => {
+    const players = await started();
+    await propose(players, players.slice(0, 2));
+    players[0].approve(false);
+    await players[0].until(() => players[0].me.vote == 'REJECT', 'vote');
+    players.forEach(c => c.approve(true));
+    await all(players, c => c.state('QUEST_PROPOSAL_RESULT'));
+    expect(players[0].room.game.proposals[0].rejectedIds).toStrictEqual([]);
+  });
+
+  test('a late vote of the leader does not skip the result', async () => {
+    const players = await started();
+    await propose(players, players.slice(0, 2));
+    players.forEach(c => c.approve(true));
+    await all(players, c => c.state('QUEST_PROPOSAL_RESULT'));
+    organiser(players).approve(true);
+    await organiser(players).settled();
+    expect(players[0].room.game.state).toBe('QUEST_PROPOSAL_RESULT');
+  });
+
+  test('without the setting there is no vote history', async () => {
+    const players = await started({ settings: { questLogEnabled: false } });
+    await propose(players, players.slice(0, 2));
+    players.forEach(c => c.approve(true));
+    await all(players, c => c.state('QUEST_PROPOSAL_RESULT'));
+    players.forEach(c => expect(c.room.game.proposals).toStrictEqual([]));
+  });
+
   test('Evil wins by finding Merlin', async () => {
     const players = await started();
     await winThreeQuests(players);
@@ -138,7 +196,7 @@ describe('a full game', () => {
     for (let i = 0; i < 3; i++) {
       await playQuest(players, { sabotage: true });
       players.forEach(c => expect(c.room.game.currentQuest.result).toBe('FAIL'));
-      allReady(players);
+      organiser(players).ready();
       await all(players, c => c.state(i < 2 ? 'QUEST_PROPOSING' : 'GAME_OVER'));
     }
     players.forEach(c => expect(c.room.game.result).toBe('EVIL'));
@@ -157,10 +215,31 @@ describe('a full game', () => {
     players.forEach(c => expect(c.room.game.result).toBe('EVIL'));
   });
 
+  test('one Sabotage does not fail the fourth quest with seven players', async () => {
+    const players = await started({ count: 7 });
+    for (const [sabotages, size, result] of [[0, 2, 'SUCCEED'], [1, 3, 'FAIL'], [1, 3, 'FAIL'], [1, 4, 'SUCCEED']]) {
+      expect(players[0].room.game.currentQuest.requiredPlayers).toBe(size);
+      await playQuest(players, { sabotages });
+      players.forEach(c => expect(c.room.game.currentQuest.result).toBe(result));
+      organiser(players).ready();
+      await all(players, c => c.state('QUEST_PROPOSING'));
+    }
+    expect(players[0].room.game.currentQuest.id).toBe(5);
+  });
+
+  test('Oberon and the other Evil players do not know each other', async () => {
+    const players = await started({ count: 7, settings: { oberonEnabled: true } });
+    const oberon = withRole(players, 'OBERON');
+    const evil = players.filter(c => c.me.team == 'EVIL' && c != oberon);
+    expect(oberon.me.metadata).toStrictEqual([]);
+    evil.forEach(c => expect([...c.me.metadata].sort()).toStrictEqual(evil.map(e => e.id).sort()));
+    expect(withRole(players, 'MERLIN').me.metadata).toContain(oberon.id);
+  });
+
   test('never sends anyone a secret', async () => {
     const players = await started({ settings: { percivalEnabled: true, morganaEnabled: true } });
     await playQuest(players, { sabotage: true });
-    allReady(players);
+    organiser(players).ready();
     await all(players, c => c.state('QUEST_PROPOSING'));
     await winThreeQuests(players);
     const assassin = withRole(players, 'ASSASSIN');
@@ -184,6 +263,11 @@ describe('a full game', () => {
         expect(['', undefined, 'APPROVE', 'REJECT']).toContain(p.vote);
       });
       c.received('room-updated').forEach(room => {
+        const quest = room.game.currentQuest;
+        if (quest.votes.length == 0 || quest.votes.some(v => !v.revealed)) {
+          const log = room.game.questLogs.find(l => l.id == quest.id);
+          expect(log?.sabotages || 0).toBe(0);
+        }
         room.game.currentQuest.votes.filter(v => !v.revealed).forEach(v => expect(v.choice).toBe(''));
         if (room.game.state == 'MERLIN_ID' && c != assassin) {
           expect(room.game.currentQuest.proposedPlayerIds).toStrictEqual([]);
@@ -231,28 +315,78 @@ describe('connections', () => {
     expect(back.received('seated').length).toBe(0);
   });
 
-  test('a game waits for a dropped player and then goes on', async () => {
+  test('a game goes on without a dropped player until they have to act', async () => {
     await start();
     const players = await started();
-    const [gone, ...rest] = players;
+    const leader = organiser(players);
+    const gone = players.find(c => c != leader);
+    const rest = players.filter(c => c != gone);
     gone.close();
     await all(rest, c => c.until(() => c.room.disconnectedPlayerIds.length == 1, 'drop'));
 
-    // Nothing happens while the game is paused, however long it takes.
-    rest.forEach(c => c.ready());
+    // The leader does not need them to choose a team, but the vote does.
+    rest.slice(0, 2).forEach(c => leader.quest({ playerIdToPropose: c.id }));
+    leader.ready();
+    await all(rest, c => c.state('QUEST_PROPOSAL'));
+    rest.forEach(c => c.approve(true));
+    await rest[0].until(() => rest[0].room.game.waitingFor.length == 1, 'the last vote');
     await new Promise(resolve => setTimeout(resolve, 80));
     await rest[0].settled();
+    expect(rest[0].room.game.waitingFor).toStrictEqual([gone.id]);
+    expect(rest[0].room.game.state).toBe('QUEST_PROPOSAL');
     expect(rest[0].players.length).toBe(5);
-    expect(rest[0].players.some(p => p.ready)).toBe(false);
 
     const back = connect(gone.roomId);
     back.token = gone.token;
     await back.message('player-assigned');
     expect(back.me).toStrictEqual(gone.me);
+    back.approve(false);
+    await all([back, ...rest], c => c.state('QUEST_PROPOSAL_RESULT'));
+  });
 
-    const again = [back, ...rest];
-    await all(again, c => c.until(() => c.room?.disconnectedPlayerIds.length == 0, 'return'));
-    await playQuest(again, { sabotage: false });
+  test('a vote counts even if the player drops afterwards', async () => {
+    await start();
+    const players = await started();
+    await propose(players, players.slice(0, 2));
+    const [gone, ...rest] = players;
+    gone.approve(true);
+    await gone.until(() => gone.me.ready, 'vote');
+    gone.close();
+    rest.forEach(c => c.approve(true));
+    await all(rest, c => c.state('QUEST_PROPOSAL_RESULT'));
+    expect(rest[0].room.game.proposals[0].approvedIds.length).toBe(5);
+  });
+
+  test('back to the lobby while someone is missing, who can then join again', async () => {
+    await start();
+    const players = await started({ settings: { percivalEnabled: true } });
+    const [gone, ...rest] = players;
+    rest[0].endGame(); // nobody is missing
+    await rest[0].settled();
+    expect(rest[0].room.game.closed).toBe(true);
+
+    gone.close();
+    await rest[0].until(() => rest[0].room.disconnectedPlayerIds.length == 1, 'drop');
+    const visitor = connect(gone.roomId);
+    await visitor.message('room-updated');
+    visitor.endGame();
+    await visitor.settled();
+    expect(rest[0].room.game.closed).toBe(true);
+
+    rest[0].endGame();
+    await all(rest, c => c.until(() => c.room.game.screen == 'LOBBY' && c.me.role == '' && c.players.length == 4, 'lobby'));
+    rest.forEach(c => expect(c.me).toMatchObject({ ready: false, vote: '', team: '', metadata: [] }));
+    expect(rest[0].room).toMatchObject({ ownerId: rest[0].id, disconnectedPlayerIds: [] });
+    expect(rest[0].room.game.settings.percivalEnabled).toBe(true);
+
+    const back = connect(gone.roomId);
+    back.token = gone.token;
+    await back.message('unseated');
+    await back.join('user0');
+    const again = [...rest, back];
+    await all(again, c => c.until(() => c.players.length == 5, 'five players'));
+    allReady(again);
+    await all(again, c => c.until(() => c.room.game.screen == 'ROLE_REVEAL', 'new game'));
   });
 
   test('a second tab keeps the seat connected', async () => {
@@ -311,7 +445,7 @@ describe('connections', () => {
       expect(after.map(c => c.me.role)).toStrictEqual(before.map(c => c.me.role));
       expect(after[0].room.game.questLogs[0].result).toBe('FAIL');
 
-      allReady(after);
+      organiser(after).ready();
       await all(after, c => c.state('QUEST_PROPOSING'));
       await playQuest(after, { sabotage: false });
     } finally {
@@ -353,6 +487,12 @@ describe('what is not allowed', () => {
     expect(leader.me.ready).toBe(false);
     expect(other.me.vote).toBe('');
 
+    // Only those who have to act are waited for, and nobody else can go on.
+    expect(leader.room.game.waitingFor).toStrictEqual([leader.id]);
+    other.ready();
+    await other.settled();
+    expect(other.me.ready).toBe(false);
+
     // A team cannot be larger than the quest allows.
     players.forEach(c => leader.quest({ playerIdToPropose: c.id }));
     await leader.settled();
@@ -380,6 +520,12 @@ describe('what is not allowed', () => {
     await players[0].settled();
     expect(players[0].players.length).toBe(10);
 
+    const namesake = connect((await lobby(1))[0].roomId);
+    await namesake.message('room-updated');
+    namesake.socket.emit('player-joined', { roomId: namesake.roomId, name: ' USER0' });
+    await namesake.message('join-failed');
+    expect(namesake.received('join-failed')[0]).toStrictEqual({ reason: 'name' });
+
     const eleventh = connect(players[0].roomId);
     await eleventh.message('room-updated');
     eleventh.socket.emit('player-joined', { roomId: players[0].roomId, name: 'late' });
@@ -398,7 +544,7 @@ describe('what is not allowed', () => {
 
   test('nonsense does not disturb the server', async () => {
     const [client] = await lobby(1);
-    for (const event of ['get-room', 'player-joined', 'player-rejoined', 'player-updated', 'room-updated']) {
+    for (const event of ['get-room', 'player-joined', 'player-rejoined', 'player-updated', 'room-updated', 'game-ended']) {
       for (const junk of [undefined, null, 1, 'x', [], { game: null }, { game: { currentQuest: 5 } }, { roomId: {} }, { roomId: 'x', name: {} }]) {
         client.socket.emit(event, junk);
       }

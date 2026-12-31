@@ -10,25 +10,24 @@ An online version of The Resistance: Avalon for 5 to 10 players. Everyone plays 
 Needs Node 22.13 or newer.
 
 ```shell
-cd server && npm install && npm run serve   # port 3000
-cd client && npm install && npm run serve   # port 8080, open this one
+make dev   # installs what is needed, then open http://localhost:8080
 ```
 
-The client forwards its websocket to port 3000. To try a game alone, open the lobby link in five separate private windows or browsers. Tabs of the same browser share one seat.
+Run `make` to list all commands. The client runs on port 8080 and forwards its websocket to the server on port 3000. To try a game alone, open the lobby link in five separate private windows or browsers. Tabs of the same browser share one seat.
 
 Every screen can be viewed on its own at `http://localhost:8080/components`.
 
 ## Tests
 
 ```shell
-cd server && npm test                # rules, and full games over real sockets
-cd client && npm test && npm run lint
+make test    # game rules, full games over real sockets, and every screen
+make check   # the same plus lint and the client build
 ```
 
 ## How it works
 
 - Every player has a public id and a secret token. The token stays in their browser and gets them their seat back after a lost connection.
-- In a lobby a disconnected player keeps their seat for 30 seconds. A running game pauses until they return. The others see a code that lets the player return from a different browser.
+- In a lobby a disconnected player keeps their seat for 30 seconds. A running game goes on and waits only when that player has to act. The others see a code that lets the player return from a different browser, and can end the game and go back to the lobby.
 - `server/avalon/Broadcast.js` is the only place that sends game state. It decides what each person may see, so keep it that way.
 - Rooms are deleted after 12 hours without activity.
 
@@ -39,7 +38,7 @@ cd client && npm test && npm run lint
 Hosted on [Fly.io](https://fly.io) with one machine and one volume. The Docker build compiles the client.
 
 ```shell
-fly deploy --ha=false
+make deploy
 ```
 
 Running games survive a deploy: browsers reconnect on their own.

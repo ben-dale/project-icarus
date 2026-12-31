@@ -1,7 +1,11 @@
 <template>
   <div class="col-12">
     <div class="card bg-primary text-light">
+      <h5
+        :class="['card-header text-center text-white', (proposalAccepted ? 'bg-info' : 'bg-danger')]"
+      >Team {{proposalAccepted ? 'accepted' : 'rejected'}}</h5>
       <div class="card-body bg-dark text-center">
+        <p>Proposed team: {{joinNames(names)}}</p>
         <div class="row">
           <div class="col-6">
             <div class="row">
@@ -39,36 +43,26 @@
           </div>
         </div>
       </div>
-      <div class="card-footer d-none d-lg-block">
-        <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
-      </div>
-    </div>
-    <div class="fixed-bottom">
-      <div class="card bg-primary rounded-0 d-none d-block d-lg-none">
-        <div class="card-body pb-5">
-          <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
-        </div>
-      </div>
+      <ActionBar :label="canContinue ? 'Continue' : ''" :text="waitingText" @action="$emit('player-ready')" />
     </div>
   </div>
 </template>
 
 <script>
-import ReadyButton from "@/components/common/ReadyButton.vue";
+import ActionBar from "@/components/common/ActionBar.vue";
+import { joinNames } from "@/names";
+
 export default {
-  emits: ["player-not-ready", "player-ready"],
-  components: { ReadyButton },
+  emits: ["player-ready"],
+  name: "QuestProposalVoteResult",
+  components: { ActionBar },
   props: {
+    names: Array,
     players: Array,
     proposalAccepted: Boolean,
-    questId: Number,
-    isPlayerReady: Boolean
-  }
+    canContinue: Boolean,
+    waitingText: String
+  },
+  methods: { joinNames }
 };
 </script>
-<style scoped>
-.btn.disabled,
-.btn:disabled {
-  opacity: 1;
-}
-</style>

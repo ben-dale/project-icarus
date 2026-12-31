@@ -6,13 +6,8 @@
       :key="player.id"
     >
       <p
-        :class="[(player.ready ? 'bg-success' : 'bg-primary'), 'mb-3 py-1 text-white d-none d-md-block']"
-        :disabled="true"
+        :class="[(player.ready ? 'bg-success' : 'bg-primary'), 'mb-3 py-1 px-1 text-white text-truncate']"
       >{{player.name}}</p>
-      <p
-        :class="[(player.ready ? 'bg-success' : 'bg-primary'), 'mb-3 py-1 text-white d-none d-block d-md-none']"
-        :disabled="true"
-      >{{player.name[0]}}</p>
     </div>
     <div
       v-for="i in maxPlayers - players.length"

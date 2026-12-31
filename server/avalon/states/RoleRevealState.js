@@ -15,9 +15,10 @@ class RoleReveal {
 
     const questLogs = [];
     for (let i = 0; i < 5; i++) {
-      questLogs.push(new QuestLog().init(i + 1, avalonRules.numberOfPlayersRequiredForQuest(i)));
+      questLogs.push(new QuestLog().init(i + 1, avalonRules.numberOfPlayersRequiredForQuest(i), avalonRules.numberOfSabotagesToFailQuest(i)));
     }
     this.avalon.questLogs = questLogs;
+    this.avalon.proposals = [];
     this.avalon.currentQuest = new CurrentQuest().init(allPlayers.selectPlayerAtRandom().id).withRequiredPlayers(avalonRules.numberOfPlayersRequiredForQuest(0));
     this.avalon.closed = true;
     this.avalon.screen = 'ROLE_REVEAL';
@@ -67,9 +68,9 @@ class RoleReveal {
 
     updatedAllPlayers.forEach(p => {
       p.metadata = []; // may still hold what an earlier role knew
-      if (p.role == 'MERLIN' || p.role == 'OBERON') { 
+      if (p.role == 'MERLIN') {
         p.metadata = evilPlayerIds.slice();
-      } else if (p.team == 'EVIL') {
+      } else if (p.team == 'EVIL' && p.role != 'OBERON') {
         p.metadata = evilPlayerIdsWithoutOberon.slice();
       } else if (p.role == 'PERCIVAL') {
         p.metadata = merlinIds.slice();

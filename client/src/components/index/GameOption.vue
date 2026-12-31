@@ -9,7 +9,7 @@
       ><b>{{minPlayers}} - {{maxPlayers}} players{{teams == 0 ? '' : ', ' + teams + ' teams'}}</b></p>
     </div>
     <div v-if="!comingSoon" class="card-footer bg-primary">
-      <button class="btn btn-md btn-secondary btn-block" @click="$emit('play')">Create lobby</button>
+      <button class="btn btn-md btn-secondary w-100" @click="$emit('play')">Create lobby</button>
     </div>
      <div v-if="comingSoon" class="card-footer bg-primary text-center">
       Coming Soon!

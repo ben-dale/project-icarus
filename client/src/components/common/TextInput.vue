@@ -13,29 +13,22 @@
             :maxlength="length"
             required
           />
-          <div class="input-group-append">
-            <button
-              v-on:click="submit"
-              class="btn btn-primary"
-              type="button"
-              id="button-start"
-            >{{buttonText}}</button>
-          </div>
+          <button
+            v-on:click="submit"
+            class="btn btn-primary"
+            type="button"
+            id="button-start"
+          >{{buttonText}}</button>
         </div>
       </div>
-    </div>
-    <div class="row">
-      <Footer />
     </div>
   </div>
 </template>
 
 <script>
-import Footer from "@/components/common/Footer.vue";
 export default {
   emits: ["submit"],
   name: "TextInput",
-  components: { Footer },
   props: {
     buttonText: String,
     placeholder: String,

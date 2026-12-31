@@ -73,10 +73,11 @@ class TestClient {
   }
 
   ready(ready = true) { this.socket.emit('player-updated', { ready }); }
-  approve(approve) { this.socket.emit('player-updated', { approveProposal: approve }); }
-  succeed(succeed) { this.socket.emit('player-updated', { succeedQuest: succeed }); }
+  approve(approve) { this.socket.emit('player-updated', { approveProposal: approve, ready: true }); }
+  succeed(succeed) { this.socket.emit('player-updated', { succeedQuest: succeed, ready: true }); }
   quest(currentQuest) { this.socket.emit('room-updated', { game: { currentQuest } }); }
   settings(settings) { this.socket.emit('room-updated', { game: { settings } }); }
+  endGame() { this.socket.emit('game-ended'); }
   close() { this.socket.close(); }
 
 }

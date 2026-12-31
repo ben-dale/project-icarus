@@ -39,7 +39,11 @@ function makeRoom(game = {}, room = {}) {
       state: '',
       result: '',
       settings: { percivalEnabled: false, morganaEnabled: false, oberonEnabled: false, questLogEnabled: true },
-      questLogs: [{ id: 1, requiredPlayers: 2, organiserId: '0', playerIds: ['0', '1'], result: 'SUCCEED' }],
+      questLogs: [2, 3, 3, 4, 4].map((requiredPlayers, i) => ({
+        id: i + 1, requiredPlayers, sabotagesToFail: i == 3 ? 2 : 1, sabotages: 0, organiserId: '', playerIds: [], result: ''
+      })),
+      proposals: [],
+      waitingFor: [],
       ...game,
       currentQuest: {
         id: 1, requiredPlayers: 2, disagreements: 0, organiserId: '0', proposedPlayerIds: [],
@@ -159,23 +163,85 @@ test('role reveal shows Merlin the Evil team', async () => {
   expect(wrapper.findAll('.sim-team-mate').map(e => e.text())).toStrictEqual(['Dan', 'Eve'])
 })
 
+const ALL_ROLES = { percivalEnabled: true, morganaEnabled: true, oberonEnabled: true }
+
+test.each([
+  ['GUARD', {}, ['Loyal Servant of Arthur', 'do not know who anyone else is'], ['Evil Team']],
+  ['MERLIN', {}, ['Nobody knows your identity'], ['Percival']],
+  ['MERLIN', { percivalEnabled: true }, ['Percival knows your identity'], ['Morgana']],
+  ['MERLIN', ALL_ROLES, ['Percival sees both you and Morgana'], []],
+  ['PERCIVAL', { percivalEnabled: true }, ['You know who Merlin is'], ['Morgana']],
+  ['PERCIVAL', ALL_ROLES, ['Merlin or Morgana', 'do not know which is which'], []],
+  ['MINION', {}, ['Minion of Mordred', 'five teams in a row', 'Evil Team'], ['Oberon']],
+  ['ASSASSIN', ALL_ROLES, ['You will choose', 'Oberon is also Evil'], []],
+  ['MORGANA', { morganaEnabled: true }, ['You are Morgana'], ['Percival', 'Oberon']],
+  ['MORGANA', ALL_ROLES, ['Percival sees both you and Merlin', 'Oberon is also Evil'], []],
+  ['OBERON', ALL_ROLES, ['do not know the other Evil players'], ['Evil Team', 'know each other']]
+])('role text of %s with %o', async (role, settings, included, excluded) => {
+  const team = ['GUARD', 'MERLIN', 'PERCIVAL'].includes(role) ? 'GOOD' : 'EVIL'
+  const wrapper = await openAs(0, makeRoom({ screen: 'ROLE_REVEAL', settings }), { me: { role, team } })
+  included.forEach(text => expect(wrapper.text()).toContain(text))
+  excluded.forEach(text => expect(wrapper.text()).not.toContain(text))
+})
+
+test('explains the voting rules', async () => {
+  let wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL', currentQuest: { disagreements: 3 } }))
+  expect(wrapper.text()).toContain('a tie rejects the team')
+  expect(wrapper.text()).toContain('Rejected so far: 3')
+
+  const proposedPlayerIds = ['0', '3']
+  for (const [sabotagesToFail, shown] of [[1, false], [2, true]]) {
+    for (const state of ['QUEST_STARTED', 'QUEST_RESULT_REVEAL']) {
+      wrapper = await openAs(0, makeRoom({ state, currentQuest: { proposedPlayerIds, sabotagesToFail } }))
+      expect(wrapper.text().includes('This quest only fails with two Sabotages')).toBe(shown)
+    }
+  }
+  wrapper = await openAs(0, makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds } }))
+  expect(wrapper.text()).toContain('Good players can only choose Succeed')
+  wrapper = await openAs(3, makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds } }))
+  expect(wrapper.text()).not.toContain('Good players can only')
+})
+
+test.each([
+  ['The Assassin identified Merlin', 0, ['SUCCEED', 'FAIL', 'SUCCEED', 'FAIL', 'SUCCEED']],
+  ['Three quests have failed', 0, ['FAIL', 'SUCCEED', 'FAIL', 'FAIL']],
+  ['Five teams in a row were rejected', 5, ['FAIL', 'FAIL']]
+])('says why Evil won: %s', async (reason, disagreements, results) => {
+  const wrapper = await openAs(0, finished(results, { result: 'EVIL', currentQuest: { disagreements } }))
+  expect(wrapper.find('.card-title').text()).toBe(`${reason}. Evil has taken the win!`)
+})
+
 test('leader picks a team while the others wait', async () => {
   let wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING' }))
   await button(wrapper, 'Bob').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { currentQuest: { playerIdToPropose: '1' } } })
-  expect(button(wrapper, 'Ready').attributes('disabled')).toBeDefined()
+  expect(button(wrapper, 'Propose team').attributes('disabled')).toBeDefined()
 
-  wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSING' }))
-  expect(wrapper.text()).toContain('Ann is the current quest leader')
+  wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING', currentQuest: { proposedPlayerIds: ['0', '1'] } }))
+  await button(wrapper, 'Propose team').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { ready: true })
+
+  wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSING', waitingFor: ['0'] }))
+  expect(wrapper.text()).toContain('Waiting for Ann.')
+  expect(button(wrapper, 'Propose team')).toBeUndefined()
+  expect(wrapper.text()).toContain('Ann is the current leader')
 })
 
 test('voting on a team, and the result', async () => {
   let wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL', currentQuest: { proposedPlayerIds: ['0', '1'] } }))
   await button(wrapper, 'Reject').trigger('click')
-  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { approveProposal: false })
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { approveProposal: false, ready: true })
 
-  wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL_RESULT' }), { players: { 2: { vote: 'APPROVE' } } })
+  wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL_RESULT', waitingFor: ['0'], currentQuest: { proposedPlayerIds: ['0', '1'] } }), { players: { 2: { vote: 'APPROVE' } } })
   expect(wrapper.text()).toMatch(/Approve\s*Cat/)
+  expect(wrapper.text()).toContain('Team rejected')
+  expect(wrapper.text()).toContain('Proposed team: Ann and Bob')
+  expect(button(wrapper, 'Continue')).toBeUndefined()
+
+  wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSAL_RESULT', currentQuest: { proposalAccepted: true } }))
+  expect(wrapper.text()).toContain('Team accepted')
+  await button(wrapper, 'Continue').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { ready: true })
 })
 
 test('only Evil can sabotage, and only the team votes', async () => {
@@ -185,7 +251,14 @@ test('only Evil can sabotage, and only the team votes', async () => {
 
   wrapper = await openAs(3, room)
   await button(wrapper, 'Sabotage').trigger('click')
-  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { succeedQuest: false })
+  expect(socket.emit).not.toHaveBeenCalledWith('player-updated', expect.anything())
+  await button(wrapper, 'Confirm').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { succeedQuest: false, ready: true })
+
+  // Once confirmed it is final.
+  wrapper = await openAs(3, room, { me: { vote: 'SABOTAGE' } })
+  expect(button(wrapper, 'Confirm')).toBeUndefined()
+  expect(button(wrapper, 'Sabotage').attributes('disabled')).toBeDefined()
 
   wrapper = await openAs(1, room)
   expect(wrapper.text()).toContain('The quest is underway')
@@ -211,21 +284,84 @@ test('the Assassin chooses among Good while the others wait', async () => {
   expect(wrapper.text()).toContain('Dan is the Assassin')
 })
 
-test.each([['EVIL', 'Evil has taken the win'], ['GOOD', 'Good has taken the win']])('game over: %s', async (result, text) => {
-  const wrapper = await openAs(0, makeRoom({ state: 'GAME_OVER', result }))
-  expect(wrapper.text()).toContain(text)
+function finished(results, extra = {}) {
+  const room = makeRoom({ state: 'GAME_OVER', ...extra })
+  room.game.questLogs.forEach((log, i) => { log.result = results[i] || '' })
+  return room
+}
+const everyRole = Object.fromEntries(ROLES.map((role, i) => [i, { role, team: i < 3 ? 'GOOD' : 'EVIL' }]))
+
+test('game over shows all roles and the choice of the Assassin', async () => {
+  const room = finished(['SUCCEED', 'SUCCEED', 'SUCCEED'], { result: 'GOOD', currentQuest: { proposedPlayerIds: ['1'] } })
+  let wrapper = await openAs(1, room, { players: everyRole })
+  expect(wrapper.text()).toContain('Good has taken the win')
+  expect(wrapper.text()).toContain('The Assassin chose Bob.')
+  expect(wrapper.text()).toMatch(/Ann\s*Merlin/)
+  expect(wrapper.text()).toMatch(/Eve\s*Minion of Mordred/)
+  expect(button(wrapper, 'Back to the lobby')).toBeUndefined()
   await button(wrapper, 'Play Again').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { ready: true })
+
+  // Only the owner may change the roles, and has to tap twice.
+  wrapper = await openAs(0, room, { players: everyRole })
+  await button(wrapper, 'Back to the lobby').trigger('click')
+  expect(socket.emit).not.toHaveBeenCalledWith('game-ended')
+  await button(wrapper, 'Return everyone').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('game-ended')
 })
 
-test('shows a code for a player who left, and accepts one from another browser', async () => {
+test('shows the role only while the button is held', async () => {
+  const wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSAL' }), { me: { metadata: ['3', '4'] } })
+  expect(wrapper.text()).not.toContain('You are Merlin')
+  const hold = wrapper.find('.role-peek-button')
+  await hold.trigger('pointerdown')
+  expect(wrapper.text()).toContain('You are Merlin')
+  expect(wrapper.findAll('.sim-team-mate').map(e => e.text())).toStrictEqual(['Dan', 'Eve'])
+  for (const end of ['pointerup', 'pointercancel', 'blur']) {
+    await hold.trigger('pointerdown')
+    await hold.trigger(end)
+    expect(wrapper.text()).not.toContain('You are Merlin')
+  }
+})
+
+test('board and vote history', async () => {
+  const proposal = { questId: 1, leaderId: '4', playerIds: ['0', '4'], approvedIds: ['4'], rejectedIds: ['0', '1', '2', '3'], accepted: false }
+  const room = makeRoom({ state: 'QUEST_PROPOSING', proposals: [proposal], currentQuest: { organiserId: '4', disagreements: 1 } })
+  Object.assign(room.game.questLogs[0], { result: 'FAIL', sabotages: 2 })
+  let wrapper = await openAs(0, room)
+  expect(wrapper.text()).toContain('Rejected teams in a row: 1 of 5')
+  expect(wrapper.text()).toContain('Leader: Eve, then Ann')
+  expect(wrapper.text()).toContain('2 ✗')
+  expect(wrapper.text()).toContain('Quest 4 only fails with two Sabotages')
+  const history = wrapper.find('details').text()
+  expect(history).toContain('Eve proposed Ann and Eve')
+  expect(history).toContain('Rejected: Ann, Bob, Cat and Dan')
+
+  room.game.settings.questLogEnabled = false
+  wrapper = await openAs(0, room)
+  expect(wrapper.find('details').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Leader: Eve')
+})
+
+test('a name can only be used once', async () => {
+  const wrapper = await open()
+  await receive('room-updated', makeRoom({ closed: false, screen: 'LOBBY' }, { playerIds: [] }))
+  await receive('join-failed', { reason: 'name' })
+  expect(wrapper.text()).toContain('already has that name')
+  expect(wrapper.find('input').exists()).toBe(true)
+})
+
+test('the game goes on without a player who left, and accepts one from another browser', async () => {
   const room = makeRoom({ state: 'QUEST_PROPOSING' }, { disconnectedPlayerIds: ['1'], rejoinCodes: { 1: 'ABCD2345' } })
   let wrapper = await openAs(0, room)
-  expect(wrapper.text()).toContain('Bob has left the game')
+  expect(wrapper.text()).toContain('Bob has lost the connection')
   expect(wrapper.text()).toContain('ABCD2345')
-  expect(wrapper.text()).not.toContain('Select 2 players')
+  expect(wrapper.text()).toContain('Select 2 players')
   await button(wrapper, 'Copy link').trigger('click')
   expect(navigator.clipboard.writeText.mock.calls[0][0]).toContain('ABCD2345')
+  await button(wrapper, 'Back to the lobby').trigger('click')
+  await button(wrapper, 'End this game').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('game-ended')
 
   wrapper = await open()
   await receive('room-updated', { ...room, rejoinCodes: undefined })

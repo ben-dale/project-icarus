@@ -15,54 +15,40 @@
           >
             <button
               v-if="!proposedPlayerIds.includes(player.id)"
-              :class="['sim-select-player-button-' + index, 'btn border-secondary text-white btn-block']"
+              :class="['sim-select-player-button-' + index, 'btn border-secondary text-white w-100']"
               v-on:click="onPlayerSelected(player.id)"
-              :disabled="isPlayerReady || requiredPlayers == proposedPlayerIds.length"
+              :disabled="requiredPlayers == proposedPlayerIds.length"
             >{{player.name}}</button>
             <button
               v-if="proposedPlayerIds.includes(player.id)"
-              :class="['sim-select-player-button-' + index, 'btn btn-info btn-block']"
+              :class="['sim-select-player-button-' + index, 'btn btn-info w-100']"
               v-on:click="onPlayerDeselected(player.id)"
-              :disabled="isPlayerReady"
             >{{player.name}}</button>
           </div>
         </div>
       </div>
-      <div class="card-footer d-none d-lg-block">
-        <ReadyButton
-          :isPlayerReady="isPlayerReady"
-          :disabled="requiredPlayers != proposedPlayerIds.length"
-          @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
-        />
-      </div>
-    </div>
-    <div class="fixed-bottom">
-      <div class="card bg-primary rounded-0 d-none d-block d-lg-none">
-        <div class="card-body pb-5">
-          <ReadyButton
-            :isPlayerReady="isPlayerReady"
-            :disabled="requiredPlayers != proposedPlayerIds.length"
-            @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
-          />
-        </div>
-      </div>
+      <ActionBar
+        :label="buttonText"
+        :disabled="requiredPlayers != proposedPlayerIds.length"
+        @action="$emit('confirm')"
+      />
     </div>
   </div>
 </template>
 
 <script>
-import ReadyButton from "@/components/common/ReadyButton.vue";
+import ActionBar from "@/components/common/ActionBar.vue";
 
 export default {
-  emits: ["player-not-ready", "player-ready"],
+  emits: ["confirm"],
   name: "PlayerSelection",
-  components: { ReadyButton },
+  components: { ActionBar },
   props: {
     body: Array,
     players: Array,
     requiredPlayers: Number,
-    isPlayerReady: Boolean,
     proposedPlayerIds: Array,
+    buttonText: String,
     onPlayerSelected: Function,
     onPlayerDeselected: Function
   }

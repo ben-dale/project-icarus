@@ -167,7 +167,7 @@ test('start with percival and oberon', () => {
   store.players(p => p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
 
   expect(store.players(p => p.role == 'ASSASSIN')[0].metadata.length).toBe(1);
-  expect(store.players(p => p.role == 'OBERON')[0].metadata.length).toBe(2);
+  expect(store.players(p => p.role == 'OBERON')[0].metadata.length).toBe(0);
 
   expect(store.playerCount()).toBe(5);
   expect(store.players(p => p.team == 'GOOD').length).toBe(3);

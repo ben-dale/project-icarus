@@ -31,3 +31,20 @@ test('returns 5 when getting players required for quest 4 with 10 players', () =
 
   expect(avalonRules.numberOfPlayersRequiredForQuest(3)).toBe(5);
 });
+
+test.each([
+  [5, [2, 3, 2, 3, 3]],
+  [6, [2, 3, 4, 3, 4]],
+  [7, [2, 3, 3, 4, 4]],
+  [8, [3, 4, 4, 5, 5]],
+  [9, [3, 4, 4, 5, 5]],
+  [10, [3, 4, 4, 5, 5]]
+])('team sizes with %i players', (players, sizes) => {
+  const rules = new AvalonRules(players);
+  expect([0, 1, 2, 3, 4].map(q => rules.numberOfPlayersRequiredForQuest(q))).toStrictEqual(sizes);
+});
+
+test.each([[5, 1], [6, 1], [7, 2], [8, 2], [9, 2], [10, 2]])('only the fourth quest may need two sabotages: %i players', (players, fourth) => {
+  const rules = new AvalonRules(players);
+  expect([0, 1, 2, 3, 4].map(q => rules.numberOfSabotagesToFailQuest(q))).toStrictEqual([1, 1, 1, fourth, 1]);
+});
