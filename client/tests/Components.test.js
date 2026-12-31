@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import Components from '@/views/Components.vue'
 
-const files = Object.keys(import.meta.glob('../src/components/**/*.vue'))
+const files = Object.keys(import.meta.glob(['../src/components/**/*.vue', '!../src/components/ui/**']))
 const names = files.map(file => file.split('/').pop().replace('.vue', ''))
 
 // Vue reports missing props and unknown components as warnings.

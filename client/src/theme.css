@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "@fontsource/cinzel/latin-600.css";
+
+/* Night at the round table. Gold is for what can be tapped, blue for Good and
+   successful quests, red for Evil and failed ones. tests/theme.test.js checks
+   that text stays readable on every background. */
+@theme {
+  --color-night: #0d1526;
+  --color-surface: #17223a;
+  --color-raised: #213050;
+  --color-line: #44557a;
+  --color-gold: #d8b66a;
+  --color-ink: #17130a;
+  --color-ivory: #ece8dc;
+  --color-muted: #a9b4cb;
+  --color-good: #2f6699;
+  --color-evil: #9c2f38;
+
+  --font-title: "Cinzel", Georgia, serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-night);
+    color: var(--color-ivory);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .sheet {
+    transition: transform 0.2s ease-out;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet {
+      transition: none;
+    }
+  }
+}
