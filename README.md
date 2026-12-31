@@ -1,126 +1,45 @@
 # Project Icarus
 
-## Redis
+An online version of The Resistance: Avalon for 5 to 10 players. Everyone plays in their own browser, usually on a phone.
 
-Redis is used for both it's pub/sub capability and quick key/value storing capability.
-
-The pub/sub capability is used by socket.io as an adapter. This is entirely managed by socket.io-redis. Web sockets are tied to the server that it has initiated the TCP handshake with, so naturally aren't scalable. socket.io-redis and Redis solves this problem for us by leveraging the pub/sub capability within Redis.
-
-Redis is also used for it's key/value, to store metadata about currently running rooms, for example: who is in the room, their name, their score, their role in the game etc.
-
-```shell
-sudo apt install redis-server
-```
-
-By default Redis is only accessible from localhost, which is what we want.
-
-Check if Redis is running:
-
-```shell
-sudo systemctl status redis-server
-```
-
-Ping Redis:
-
-```shell
-redis-cli -h localhost ping
-```
+- `client/`: Vue 3, built with Vite
+- `server/`: Express and socket.io, with rooms stored in SQLite
 
 ## Development
 
-Start client server on port 8080.
+Needs Node 22.13 or newer.
 
 ```shell
-cd client && npm run serve
+cd server && npm install && npm run serve   # port 3000
+cd client && npm install && npm run serve   # port 8080, open this one
 ```
 
-Start Express server on port 3000.
+The client forwards its websocket to port 3000. To try a game alone, open the lobby link in five separate private windows or browsers. Tabs of the same browser share one seat.
+
+Every screen can be viewed on its own at `http://localhost:8080/components`.
+
+## Tests
 
 ```shell
-cd server && node server.js
+cd server && npm test                # rules, and full games over real sockets
+cd client && npm test && npm run lint
 ```
 
-In development the client will point socket connections at localhost:3000.
+## How it works
 
-### Client
+- Every player has a public id and a secret token. The token stays in their browser and gets them their seat back after a lost connection.
+- In a lobby a disconnected player keeps their seat for 30 seconds. A running game pauses until they return. The others see a code that lets the player return from a different browser.
+- `server/avalon/Broadcast.js` is the only place that sends game state. It decides what each person may see, so keep it that way.
+- Rooms are deleted after 12 hours without activity.
 
-Install stuff:
-
-```shell
-npm install
-```
-
-Compiles and hot-reloads for development:
-
-```shell
-npm run serve
-```
-
-Compiles and minifies for production:
-
-```shell
-npm run build
-```
-
-Run your unit tests:
-
-```shell
-npm run test:unit
-```
-
-Lints and fixes files:
-
-```shell
-npm run lint
-```
-
-### Server
-
-Run locally
-
-```shell
-npm run serve
-```
-
-Run server code unit tests
-
-```shell
-npm test
-```
+**Run only one server.** All players of a room must be connected to the same process, and the database is a local file.
 
 ## Deployment
 
-```shell
-./build.sh
-```
-
-Compiles Vue.js app and moves to `./server/public`.
-
-Commit these files to `master` at this point.
+Hosted on [Fly.io](https://fly.io) with one machine and one volume. The Docker build compiles the client.
 
 ```shell
-./deploy.sh
+fly deploy --ha=false
 ```
 
-Pushes latest master to heroku.
-
-## Selenium
-
-[Selenium](https://selenium-python.readthedocs.io/locating-elements.html) is used to run automated tests in the browser, to make sure nothing is broken. Cypress would have been used but it doesn't support mulitple tabs.
-
-```shell
-sudo apt install geckodriver-firefox
-pip3 install selenium
-```
-
-Run geckodriver
-
-```shell
-geckodriver
-```
-
-Once geckodriver is running locally, you can run any of the tests in `/simulations`.
-
-```shell
-python3 test.py
-```
+Running games survive a deploy: browsers reconnect on their own.

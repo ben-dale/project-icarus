@@ -1,0 +1,10 @@
+**/node_modules
+**/*.db*
+**/.DS_Store
+**/*.test.js
+server/public
+server/mocks
+server/coverage
+client/tests
+.git
+.env*

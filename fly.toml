@@ -1,0 +1,43 @@
+# See https://fly.io/docs/reference/configuration/
+#
+# Rooms live in one process, so run exactly ONE machine: always deploy with
+# --ha=false and never scale the count.
+
+app = 'project-icarus'
+primary_region = 'lhr'
+
+[build]
+
+[env]
+  PORT = '8080'
+  DB_PATH = '/data/icarus.db'
+
+# Running games survive deploys and restarts.
+[mounts]
+  source = 'icarus_data'
+  destination = '/data'
+
+# Open games hold a websocket, which keeps the machine awake.
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'suspend'
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = 'connections'
+    soft_limit = 500
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    grace_period = '10s'
+    interval = '30s'
+    method = 'GET'
+    path = '/healthz'
+    timeout = '5s'
+
+[[vm]]
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 256
