@@ -3,18 +3,23 @@
     <section class="flex flex-1 flex-col gap-4">
       <StepHeading
         title="Lobby"
-        :lines="[
-          playersStillNeeded > 0
-            ? `We are still waiting for ${playersStillNeeded} more ${playersStillNeeded == 1 ? 'player' : 'players'} to join the lobby.`
-            : 'The game will begin when all players are ready.'
-        ]"
+        :lines="lines"
       />
       <AppCard class="text-center">
         <p class="text-sm text-muted">Game code</p>
         <p class="mb-3 text-4xl font-semibold tracking-widest select-all">{{room.id}}</p>
         <CopyLinkButton label="Share link" />
       </AppCard>
-      <PlayerGrid :players="players" showReady />
+      <PlayerGrid
+        :players="players"
+        showReady
+        :selectable="isRoomOwner"
+        :fixedId="playerId"
+        :selectedIds="[selectedId]"
+        @toggle="id => (selectedId = id == selectedId ? null : id)"
+      />
+      <AppButton v-if="selectedPlayer" variant="danger" @click="remove">Remove {{selectedPlayer.name}} from the lobby</AppButton>
+      <p v-else-if="isRoomOwner && players.length > 1" class="text-center text-sm text-muted">Tap a player to remove them.</p>
 
       <AppCard title="How it works">
         <p class="mb-3 font-semibold">Avalon is a game of trust and deception. Talking is how you play it.</p>
@@ -66,18 +71,20 @@ import ActionBar from "@/components/common/ActionBar.vue";
 import CopyLinkButton from "@/components/common/CopyLinkButton.vue";
 import PlayerGrid from "@/components/common/PlayerGrid.vue";
 import ReadyButton from "@/components/common/ReadyButton.vue";
+import AppButton from "@/components/ui/AppButton.vue";
 import AppCard from "@/components/ui/AppCard.vue";
 import GameIcon from "@/components/ui/GameIcon.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
+import { joinNames } from "@/names";
 
 const GOOD = { icon: "chalice", color: "bg-good" };
 const EVIL = { icon: "dagger", color: "bg-evil" };
 
 export default {
-  emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "quest-log-enabled"],
+  emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "player-removed", "quest-log-enabled"],
   name: "Lobby",
-  components: { ActionBar, AppCard, CopyLinkButton, GameIcon, GameScreen, PlayerGrid, ReadyButton, StepHeading },
+  components: { ActionBar, AppButton, AppCard, CopyLinkButton, GameIcon, GameScreen, PlayerGrid, ReadyButton, StepHeading },
   props: {
     minPlayers: Number,
     playerId: String,
@@ -85,7 +92,31 @@ export default {
     players: Array,
     isPlayerReady: Boolean
   },
+  data() {
+    return { selectedId: null }; // a player the owner may want to remove
+  },
+  methods: {
+    remove() {
+      this.$emit("player-removed", this.selectedId);
+      this.selectedId = null;
+    }
+  },
   computed: {
+    selectedPlayer() {
+      return this.isRoomOwner ? this.players.find(p => p.id == this.selectedId) : undefined;
+    },
+    lines() {
+      const needed = this.playersStillNeeded;
+      const absent = this.players.filter(p => p.absent).map(p => p.name);
+      const lines = [];
+      if (needed > 0) {
+        lines.push(`We are still waiting for ${needed} more ${needed == 1 ? "player" : "players"} to join the lobby.`);
+      }
+      if (absent.length > 0) {
+        lines.push(`Waiting for ${joinNames(absent)} to reconnect.`);
+      }
+      return lines.length > 0 ? lines : ["The game will begin when all players are ready."];
+    },
     isRoomOwner() {
       return this.playerId == this.room.ownerId;
     },
@@ -113,7 +144,7 @@ export default {
           ...EVIL,
           toggle: "morgana-enabled",
           enabled: morganaEnabled,
-          disabled: oberonEnabled && small
+          disabled: !morganaEnabled && oberonEnabled && small
         },
         {
           name: "Oberon",
@@ -121,7 +152,7 @@ export default {
           ...EVIL,
           toggle: "oberon-enabled",
           enabled: oberonEnabled,
-          disabled: morganaEnabled && small
+          disabled: !oberonEnabled && morganaEnabled && small
         },
         {
           name: "Vote history",

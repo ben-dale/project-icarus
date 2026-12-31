@@ -10,6 +10,7 @@ class RoleReveal {
 
   start(store, allPlayers) {
     const totalPlayerCount = allPlayers.count();
+    this.avalon.settings = this.avalon.settings.fittedTo(totalPlayerCount);
     const avalonRules = new AvalonRules(totalPlayerCount);
     const goodPlayerCount = avalonRules.numberOfGoodPlayers();
 

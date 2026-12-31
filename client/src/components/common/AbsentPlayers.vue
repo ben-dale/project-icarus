@@ -23,10 +23,12 @@
       <div class="grid gap-3">
         <CopyLinkButton label="Copy link" />
         <ConfirmButton
+          v-if="canEnd"
           label="Back to the lobby without them"
           confirmLabel="End this game for everyone?"
           @confirm="$emit('end-game')"
         />
+        <p v-else>{{ownerName}} can take everyone back to the lobby.</p>
       </div>
     </BottomSheet>
   </div>
@@ -47,6 +49,8 @@ export default {
   components: { AppButton, BottomSheet, ConfirmButton, CopyLinkButton },
   props: {
     roomId: String,
+    ownerName: String,
+    canEnd: Boolean,
     players: Array,
     playerId: String, // of the player who is looking
     requests: Array

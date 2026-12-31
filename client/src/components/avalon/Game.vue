@@ -104,7 +104,7 @@
       title="Who is Merlin?"
       :lines="[
         `${joinNames(evilPlayers.map(p => p.name))} are Evil and may now openly discuss who Merlin is.`,
-        `${players.find(p => p.role == 'ASSASSIN').name} is the Assassin and chooses. If it is Merlin, Evil wins.`,
+        `${assassinName} is the Assassin and chooses. If it is Merlin, Evil wins.`,
         'Good players: don\'t give Merlin away.'
       ]"
       :players="evilPlayers"
@@ -126,24 +126,20 @@
     <template v-if="game.state != 'GAME_OVER'" #left>
       <RolePeek :team="team" :role="role" :settings="game.settings" :metadata="metadata" :players="players" />
     </template>
-    <template v-if="game.settings.questLogEnabled" #right>
-      <button
-        type="button"
-        class="flex min-h-12 w-full flex-col items-center justify-center text-xs text-muted"
-        @click="historyOpen = true"
-      >
-        <GameIcon name="scroll" class="text-gold" />
-        History
-      </button>
-      <BottomSheet title="Vote history" :open="historyOpen" @close="historyOpen = false">
-        <VoteHistory :proposals="game.proposals" :players="players" />
-      </BottomSheet>
+    <template #right>
+      <GameMenu
+        :roomId="roomId"
+        :canEnd="isOwner && game.state != 'GAME_OVER'"
+        :proposals="game.settings.questLogEnabled ? game.proposals : undefined"
+        :players="players"
+        @end-game="$emit('end-game')"
+      />
     </template>
   </GameScreen>
 </template>
 
 <script>
-import VoteHistory from "@/components/avalon/VoteHistory.vue";
+import GameMenu from "@/components/avalon/GameMenu.vue";
 import RolePeek from "@/components/avalon/RolePeek.vue";
 import QuestResultReveal from "@/components/avalon/QuestResultReveal.vue";
 import QuestProposalVoteInput from "@/components/avalon/QuestProposalVoteInput.vue";
@@ -152,8 +148,6 @@ import Outcome from "@/components/avalon/Outcome.vue";
 import QuestProposalVoteResult from "@/components/avalon/QuestProposalVoteResult.vue";
 import Waiting from "@/components/common/Waiting.vue";
 import PlayerSelection from "@/components/common/PlayerSelection.vue";
-import BottomSheet from "@/components/ui/BottomSheet.vue";
-import GameIcon from "@/components/ui/GameIcon.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import QuestTrack from "@/components/ui/QuestTrack.vue";
 import { joinNames, namesOf } from "@/names";
@@ -173,11 +167,9 @@ export default {
   ],
   name: "Game",
   components: {
-    BottomSheet,
-    GameIcon,
     GameScreen,
     QuestTrack,
-    VoteHistory,
+    GameMenu,
     RolePeek,
     QuestResultReveal,
     QuestProposalVoteInput,
@@ -188,6 +180,7 @@ export default {
     PlayerSelection
   },
   props: {
+    roomId: String,
     game: Object,
     players: Array,
     playerId: String,
@@ -197,9 +190,6 @@ export default {
     metadata: Array,
     isOwner: Boolean,
     isPlayerReady: Boolean
-  },
-  data() {
-    return { historyOpen: false };
   },
   watch: {
     // Every step starts at the top.
@@ -212,7 +202,11 @@ export default {
       return this.playerId == this.game.currentQuest.organiserId;
     },
     currentOrganiser: function() {
-      return this.players.find(o => o.id == this.game.currentQuest.organiserId);
+      // Missing for a moment when they are dropped on the way to the lobby.
+      return this.getPlayerById(this.game.currentQuest.organiserId) || { id: "", name: "" };
+    },
+    assassinName: function() {
+      return this.players.find(p => p.role == "ASSASSIN")?.name;
     },
     waitingText: function() {
       const names = namesOf(this.players, this.game.waitingFor);

@@ -28,6 +28,15 @@ class AvalonRoom extends Room {
     return copy;
   }
 
+  // Gives up the seat. The roles have to fit those who are left.
+  disconnectPlayer(playerId) {
+    const copy = super.disconnectPlayer(playerId);
+    if (!copy.game.closed) {
+      copy.game.settings = copy.game.settings.fittedTo(copy.playerIds.length);
+    }
+    return copy;
+  }
+
   next(store, allPlayers) {
     const copy = this.copy();
     copy.game = this.game.next(store, allPlayers);

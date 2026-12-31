@@ -43,6 +43,11 @@ class Settings {
     return copy;
   }
 
+  // Small games have too few Evil players for both Morgana and Oberon.
+  fittedTo(playerCount) {
+    return this.morganaEnabled && this.oberonEnabled && playerCount < 7 ? this.withOberonEnabled(false) : this.copy();
+  }
+
   withQuestLogEnabled(questLogEnabled) {
     const copy = this.copy();
     copy.questLogEnabled = questLogEnabled;

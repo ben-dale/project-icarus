@@ -253,7 +253,8 @@ test('explains the voting rules', async () => {
 })
 
 test('a quest looks the same for Good and Evil', async () => {
-  const room = makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds: ['0', '3'] } })
+  // Neither of the two is the owner, whose menu has one more button.
+  const room = makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds: ['0', '3'] } }, { ownerId: '1' })
   const good = await openAs(0, room)
   const evil = await openAs(3, room)
   expect(good.html()).toBe(evil.html())
@@ -404,20 +405,103 @@ test('board and vote history', async () => {
   expect(wrapper.text()).toContain('Leader: Eve, then Ann')
   expect(wrapper.text()).toContain('2 Sabotages')
   expect(wrapper.text()).not.toContain('Quest 4 only fails')
-  expect(sheet(wrapper, 'Vote history').attributes('open')).toBeUndefined()
-  await button(wrapper, 'History').trigger('click')
-  expect(sheet(wrapper, 'Vote history').attributes('open')).toBeDefined()
-  const history = sheet(wrapper, 'Vote history').text()
+  expect(sheet(wrapper, 'Menu').attributes('open')).toBeUndefined()
+  await button(wrapper, 'Menu').trigger('click')
+  expect(sheet(wrapper, 'Menu').attributes('open')).toBeDefined()
+  const history = sheet(wrapper, 'Menu').text()
   expect(history).toContain('Eve proposed Ann and Eve')
   expect(history).toContain('Rejected: Ann, Bob, Cat and Dan')
 
   room.game.settings.questLogEnabled = false
   wrapper = await openAs(0, room)
-  expect(button(wrapper, 'History')).toBeUndefined()
+  expect(sheet(wrapper, 'Menu').text()).not.toContain('Vote history')
   expect(wrapper.text()).toContain('Leader: Eve')
 
   wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING', currentQuest: { id: 4 } }))
   expect(wrapper.text()).toContain('Quest 4 only fails with two Sabotages')
+})
+
+test('only the owner can end a game from the menu', async () => {
+  for (const game of [{ screen: 'ROLE_REVEAL' }, { state: 'QUEST_PROPOSAL' }]) {
+    const wrapper = await openAs(0, makeRoom(game))
+    expect(sheet(wrapper, 'Menu').text()).toContain('r1') // the game code
+    await button(wrapper, 'Back to the lobby').trigger('click')
+    expect(socket.emit).not.toHaveBeenCalledWith('game-ended')
+    await button(wrapper, 'End this game').trigger('click')
+    expect(socket.emit).toHaveBeenLastCalledWith('game-ended')
+    socket.emit.mockClear()
+    expect(button(await openAs(1, makeRoom(game)), 'Back to the lobby')).toBeUndefined()
+  }
+})
+
+test('others can end a game only while the owner is missing', async () => {
+  const missing = (id) => makeRoom({ state: 'QUEST_PROPOSAL' }, { disconnectedPlayerIds: [id] })
+  let wrapper = await openAs(1, missing('2'))
+  expect(button(wrapper, 'Back to the lobby')).toBeUndefined()
+  expect(sheet(wrapper, 'Missing players').text()).toContain('Ann can take everyone back to the lobby')
+  wrapper = await openAs(1, missing('0'))
+  expect(button(wrapper, 'Back to the lobby')).toBeDefined()
+})
+
+test('says when the connection is lost and sends nothing until it is back', async () => {
+  const wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL' }))
+  expect(wrapper.text()).not.toContain('Connection lost')
+  await receive('disconnect', 'transport close')
+  expect(wrapper.text()).toContain('Connection lost. Reconnecting')
+  socket.emit.mockClear()
+  await button(wrapper, 'Approve').trigger('click')
+  expect(socket.emit).not.toHaveBeenCalled()
+
+  await receive('connect')
+  expect(wrapper.text()).not.toContain('Connection lost')
+  await button(wrapper, 'Approve').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { approveProposal: true, ready: true })
+
+  // This is the only kind of loss the library does not recover from by itself.
+  socket.connect.mockClear()
+  await receive('disconnect', 'io server disconnect')
+  expect(socket.connect).toHaveBeenCalled()
+})
+
+test('lobby: the owner removes a player', async () => {
+  const wrapper = await openAs(0, makeRoom({ closed: false, screen: 'LOBBY' }))
+  expect(button(wrapper, 'Ann')).toBeUndefined() // the owner
+  await button(wrapper, 'Bob').trigger('click')
+  await button(wrapper, 'Remove Bob').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-removed', { playerId: '1' })
+  expect(button(await openAs(1, makeRoom({ closed: false, screen: 'LOBBY' })), 'Cat')).toBeUndefined()
+})
+
+test('lobby: a removed player is told and does not join again by themselves', async () => {
+  const wrapper = await openAs(1, makeRoom({ closed: false, screen: 'LOBBY' }))
+  socket.emit.mockClear()
+  await receive('removed')
+  expect(wrapper.text()).toContain('You were removed from the lobby')
+  expect(wrapper.find('input').exists()).toBe(true)
+  await receive('connect')
+  expect(socket.emit.mock.calls).toStrictEqual([['get-room', { roomId: 'r1', token: undefined }]])
+})
+
+test('lobby: says who is missing, and roles can always be switched off', async () => {
+  const settings = { percivalEnabled: false, morganaEnabled: true, oberonEnabled: true, questLogEnabled: true }
+  const wrapper = await openAs(0, makeRoom({ closed: false, screen: 'LOBBY', settings }, { disconnectedPlayerIds: ['1'] }))
+  expect(wrapper.text()).toContain('Waiting for Bob to reconnect.')
+  expect(button(wrapper, 'Oberon').attributes('disabled')).toBeUndefined()
+  settings.oberonEnabled = false
+  await receive('room-updated', makeRoom({ closed: false, screen: 'LOBBY', settings }))
+  expect(button(wrapper, 'Oberon').attributes('disabled')).toBeDefined()
+})
+
+test('a missing leader or Assassin can be dropped without errors', async () => {
+  const error = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const evil = { 3: { team: 'EVIL', role: 'ASSASSIN' } }
+  for (const [state, organiserId] of [['QUEST_PROPOSING', '4'], ['QUEST_PROPOSAL', '4'], ['QUEST_RESULT_REVEAL', '4'], ['MERLIN_ID', '0']]) {
+    await openAs(0, makeRoom({ state, currentQuest: { organiserId } }), { players: evil })
+    // The players arrive before the room that belongs to them.
+    await receive('players-updated', NAMES.slice(0, 3).map((name, i) => ({ id: String(i), name, ready: false })))
+  }
+  expect(error).not.toHaveBeenCalled()
+  error.mockRestore()
 })
 
 test('a name can only be used once', async () => {

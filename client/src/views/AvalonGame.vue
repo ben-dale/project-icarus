@@ -1,4 +1,9 @@
 <template>
+  <!-- Also catches every tap: nothing can be sent now. -->
+  <div v-if="!online" class="fixed inset-0 z-20 flex flex-col justify-end bg-night/60">
+    <p class="bg-ivory px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center font-semibold text-night" role="alert">Connection lost. Reconnecting…</p>
+  </div>
+
   <template v-if="isSeated">
     <Lobby
       v-if="room.game.screen == 'LOBBY'"
@@ -11,11 +16,14 @@
       @oberon-enabled="oberonEnabled"
       @morgana-enabled="morganaEnabled"
       @quest-log-enabled="questLogEnabled"
+      @player-removed="removePlayer"
       @player-ready="readyUp"
       @player-not-ready="notReady"
     />
     <RoleReveal
       v-if="room.game.screen == 'ROLE_REVEAL'"
+      :roomId="room.id"
+      :isOwner="playerId == room.ownerId"
       :players="shownPlayers"
       :isPlayerReady="isPlayerReady"
       :team="team"
@@ -24,10 +32,13 @@
       :metadata="metadata"
       @player-ready="readyUp"
       @player-not-ready="notReady"
+      @end-game="endGame"
     >
       <AbsentPlayers
         v-if="absentPlayers.length > 0"
         :roomId="room.id"
+        :ownerName="ownerName"
+        :canEnd="canEnd"
         :players="absentPlayers"
         :playerId="playerId"
         :requests="room.seatRequests"
@@ -37,6 +48,7 @@
     </RoleReveal>
     <Game
       v-if="room.game.screen == 'GAME'"
+      :roomId="room.id"
       :game="room.game"
       :players="shownPlayers"
       :team="team"
@@ -59,6 +71,8 @@
       <AbsentPlayers
         v-if="absentPlayers.length > 0"
         :roomId="room.id"
+        :ownerName="ownerName"
+        :canEnd="canEnd"
         :players="absentPlayers"
         :playerId="playerId"
         :requests="room.seatRequests"
@@ -81,6 +95,7 @@
       <RoomClosed v-else-if="room.game.closed" />
       <RoomClosed v-else-if="joinError == 'full'" message="This game is full." />
       <template v-else>
+        <p v-if="removed" class="text-center" role="alert">You were removed from the lobby.</p>
         <StepHeading title="Enter your name" />
         <TextInput buttonText="Join" placeholder="Name" :length="8" @submit="joinSession" />
         <p v-if="joinError == 'name'" class="text-center" role="alert">Someone in this game already has that name. Please choose another.</p>
@@ -112,6 +127,8 @@ export default {
   data() {
     return {
       room: null,
+      online: true, // false once a connection is lost
+      removed: false, // by the owner of the lobby
       roomMissing: false,
       joinError: null, // 'full' or 'name'
       pendingSeatId: null, // the seat this browser is asking for
@@ -140,6 +157,12 @@ export default {
     },
     absentPlayers() {
       return this.shownPlayers.filter(p => p.absent);
+    },
+    ownerName() {
+      return this.getPlayerById(this.room.ownerId)?.name;
+    },
+    canEnd() {
+      return this.playerId == this.room.ownerId || this.room.disconnectedPlayerIds.includes(this.room.ownerId);
     },
     isPlaying() {
       return this.isSeated && this.room.game.closed;
@@ -170,9 +193,24 @@ export default {
   created() {
     this.name = loadSeat(this.roomId).name;
     this.listeners = {
-      connect: this.enterRoom,
+      connect: () => {
+        this.online = true;
+        this.enterRoom();
+      },
+      disconnect: reason => {
+        this.online = false;
+        if (reason == "io server disconnect") {
+          socket.connect(); // the only case that is not retried by itself
+        }
+      },
       seated: this.seated,
       unseated: this.unseated,
+      removed: () => {
+        this.playerId = null;
+        this.name = undefined;
+        this.removed = true;
+        saveSeat(this.roomId, {});
+      },
       "room-missing": () => (this.roomMissing = true),
       "join-failed": ({ reason }) => (this.joinError = reason),
       "seat-pending": ({ playerId }) => {
@@ -221,6 +259,7 @@ export default {
       this.playerId = playerId;
       this.pendingSeatId = null;
       this.joinError = null;
+      this.removed = false;
       saveSeat(this.roomId, { token, name: this.name });
     },
     // The seat was given up after being away for too long. While the lobby is
@@ -235,11 +274,21 @@ export default {
     getPlayerById(playerId) {
       return this.players.find(p => p.id == playerId);
     },
+    // Dropped while offline: the seat is gone until the server has seen the token
+    // again, so it would not count.
+    send(event, data) {
+      if (this.online) {
+        socket.emit(...(data === undefined ? [event] : [event, data]));
+      }
+    },
+    removePlayer(playerId) {
+      this.send("player-removed", { playerId });
+    },
     updateSettings(settings) {
-      socket.emit("room-updated", { game: { settings } });
+      this.send("room-updated", { game: { settings } });
     },
     updateQuest(currentQuest) {
-      socket.emit("room-updated", { game: { currentQuest } });
+      this.send("room-updated", { game: { currentQuest } });
     },
     percivalEnabled(enabled) {
       this.updateSettings({ percivalEnabled: enabled });
@@ -271,28 +320,28 @@ export default {
     joinSession(name) {
       this.name = name;
       this.joinError = null;
-      socket.emit("player-joined", { name, roomId: this.roomId });
+      this.send("player-joined", { name, roomId: this.roomId });
     },
     requestSeat(playerId) {
-      socket.emit("seat-requested", { playerId, roomId: this.roomId });
+      this.send("seat-requested", { playerId, roomId: this.roomId });
     },
     answerSeatRequest(requestId, allow) {
-      socket.emit("seat-answered", { requestId, allow });
+      this.send("seat-answered", { requestId, allow });
     },
     playerApproveVote(approve) {
-      socket.emit("player-updated", { approveProposal: approve, ready: true });
+      this.send("player-updated", { approveProposal: approve, ready: true });
     },
     playerSucceedQuest(succeed) {
-      socket.emit("player-updated", { succeedQuest: succeed, ready: true });
+      this.send("player-updated", { succeedQuest: succeed, ready: true });
     },
     readyUp() {
-      socket.emit("player-updated", { ready: true });
+      this.send("player-updated", { ready: true });
     },
     notReady() {
-      socket.emit("player-updated", { ready: false });
+      this.send("player-updated", { ready: false });
     },
     endGame() {
-      socket.emit("game-ended");
+      this.send("game-ended");
     }
   }
 };

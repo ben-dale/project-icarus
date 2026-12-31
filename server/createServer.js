@@ -8,8 +8,7 @@ const AvalonSocket = require('./avalon/AvalonSocket');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const HOUR_MS = 60 * 60 * 1000;
 
-// The page only uses its own files. Bootstrap embeds small images in its styles,
-// and some elements have a style of their own.
+// The page only uses its own files.
 const SECURITY_HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",

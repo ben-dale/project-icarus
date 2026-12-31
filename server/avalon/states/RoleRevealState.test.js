@@ -236,3 +236,16 @@ test('start with percival, morgana and oberon', () => {
   expect(store.players(p => p.role == 'MINION').length).toBe(0);
   expect(store.players(p => p.role == 'OBERON').length).toBe(1);
 });
+
+test('a saved game with Morgana and Oberon but too few players leaves out Oberon', () => {
+  const avalon = new Avalon().init();
+  avalon.settings = avalon.settings.withMorganaEnabled(true).withOberonEnabled(true);
+  const store = new MockStore();
+  const players = [1, 2, 3, 4, 5].map(i => new AvalonPlayer().init(`${i}`, `player${i}`, 'roomId'));
+
+  const result = new RoleReveal(avalon).start(store, new AllPlayers().init(players));
+
+  expect(result.settings).toMatchObject({ morganaEnabled: true, oberonEnabled: false });
+  expect(store.players(p => p.role == 'MORGANA').length).toBe(1);
+  expect(store.players(p => p.role == 'OBERON').length).toBe(0);
+});

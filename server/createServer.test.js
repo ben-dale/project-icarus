@@ -370,8 +370,8 @@ describe('connections', () => {
   test('back to the lobby while someone is missing, who can then join again', async () => {
     await start();
     const players = await started({ settings: { percivalEnabled: true } });
-    const [gone, ...rest] = players;
-    rest[0].endGame(); // nobody is missing
+    const [gone, ...rest] = players; // gone is the owner
+    rest[0].endGame(); // the owner is there
     await rest[0].settled();
     expect(rest[0].room.game.closed).toBe(true);
 
@@ -397,6 +397,87 @@ describe('connections', () => {
     await all(again, c => c.until(() => c.players.length == 5, 'five players'));
     allReady(again);
     await all(again, c => c.until(() => c.room.game.screen == 'ROLE_REVEAL', 'new game'));
+  });
+
+  test('the owner can return everyone to the lobby at any time, so that a latecomer can join', async () => {
+    await start();
+    const players = await lobby(5);
+    const late = connect(players[0].roomId);
+    await late.message('room-updated');
+    allReady(players);
+    await all(players, c => c.until(() => c.room.game.screen == 'ROLE_REVEAL', 'roles'));
+
+    players[0].endGame();
+    await all(players, c => c.until(() => c.room.game.screen == 'LOBBY' && c.me.role == '', 'lobby'));
+    expect(players[0].players.length).toBe(5);
+    await late.join('late');
+    await players[0].until(() => players[0].players.length == 6, 'six players');
+  });
+
+  test('others cannot end a game just because someone dropped out', async () => {
+    await start();
+    const players = await started();
+    players[4].close();
+    await players[1].until(() => players[1].room.disconnectedPlayerIds.length == 1, 'drop');
+    players[1].endGame();
+    await players[1].settled();
+    expect(players[1].room.game.closed).toBe(true);
+    players[0].endGame();
+    await players[1].until(() => players[1].room.game.screen == 'LOBBY' && players[1].players.length == 4, 'lobby');
+  });
+
+  test('the owner removes players from the lobby', async () => {
+    await start();
+    const [owner, second, third] = await lobby(3);
+    second.remove(third.id); // not the owner
+    owner.remove(owner.id);
+    owner.remove('nobody');
+    await all([owner, second], c => c.settled());
+    expect(owner.players.length).toBe(3);
+
+    owner.remove(third.id);
+    await third.message('removed');
+    await owner.until(() => owner.players.length == 2, 'removal');
+    third.ready(); // no longer has a seat
+    await third.settled();
+    expect(owner.players.length).toBe(2);
+
+    const back = connect(owner.roomId);
+    back.token = third.token;
+    await back.message('unseated');
+    third.socket.emit('player-joined', { roomId: owner.roomId, name: 'again' });
+    await owner.until(() => owner.players.length == 3, 'joined again');
+  });
+
+  test('removing the last one who is not ready starts the game, and then nobody can be removed', async () => {
+    await start();
+    const players = await lobby(6);
+    allReady(players.slice(0, 5));
+    players[0].remove(players[5].id);
+    await players[0].until(() => players[0].room.game.screen == 'ROLE_REVEAL', 'start');
+    players[0].remove(players[1].id);
+    await players[0].settled();
+    expect(players[0].players.length).toBe(5);
+  });
+
+  test('Morgana and Oberon together need seven players', async () => {
+    await start();
+    const players = await lobby(7);
+    const [owner] = players;
+    const settings = () => owner.room.game.settings;
+    owner.settings({ morganaEnabled: true, oberonEnabled: true });
+    await owner.until(() => settings().morganaEnabled && settings().oberonEnabled, 'both');
+
+    owner.remove(players[6].id);
+    await owner.until(() => owner.players.length == 6, 'removal');
+    expect(settings()).toMatchObject({ morganaEnabled: true, oberonEnabled: false });
+
+    owner.settings({ oberonEnabled: true });
+    await owner.settled();
+    expect(settings().oberonEnabled).toBe(false);
+    owner.settings({ morganaEnabled: false });
+    owner.settings({ oberonEnabled: true });
+    await owner.until(() => settings().oberonEnabled && !settings().morganaEnabled, 'Oberon instead');
   });
 
   test('a second tab keeps the seat connected', async () => {
@@ -672,7 +753,7 @@ describe('what is not allowed', () => {
 
   test('nonsense does not disturb the server', async () => {
     const [client] = await lobby(1);
-    for (const event of ['get-room', 'player-joined', 'seat-requested', 'seat-answered', 'player-updated', 'room-updated', 'game-ended']) {
+    for (const event of ['get-room', 'player-joined', 'seat-requested', 'seat-answered', 'player-updated', 'room-updated', 'player-removed', 'game-ended']) {
       for (const junk of [undefined, null, 1, 'x', [], { game: null }, { game: { currentQuest: 5 } }, { roomId: {} }, { roomId: 'x', name: {} }]) {
         client.socket.emit(event, junk);
       }

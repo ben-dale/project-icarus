@@ -20,7 +20,7 @@ const has = (obj, key) => obj !== null && typeof obj == 'object' && Object.hasOw
  */
 class AvalonSocket {
 
-  constructor(io, store, { graceMs = 30000, requestMs = 120000, roomsPerHour = 20, messagesPer10s = 100 } = {}) {
+  constructor(io, store, { graceMs = 120000, requestMs = 120000, roomsPerHour = 20, messagesPer10s = 100 } = {}) {
     this.io = io;
     this.store = store;
     this.graceMs = graceMs;
@@ -53,6 +53,7 @@ class AvalonSocket {
     on('seat-answered', this.seatAnswered);
     on('player-updated', this.playerUpdated);
     on('room-updated', this.roomUpdated);
+    on('player-removed', this.playerRemoved);
     on('game-ended', this.gameEnded);
     on('disconnect', this.playerDisconnected);
   }
@@ -343,10 +344,15 @@ class AvalonSocket {
         game.settings = game.settings.withPercivalEnabled(settings.percivalEnabled === true);
       }
       if (has(settings, 'oberonEnabled')) {
-        game.settings = game.settings.withOberonEnabled(settings.oberonEnabled === true);
+        const oberon = game.settings.withOberonEnabled(settings.oberonEnabled === true);
+        game.settings = oberon.fittedTo(room.playerIds.length);
       }
       if (has(settings, 'morganaEnabled')) {
-        game.settings = game.settings.withMorganaEnabled(settings.morganaEnabled === true);
+        const morgana = game.settings.withMorganaEnabled(settings.morganaEnabled === true);
+        // Refused if it does not fit, rather than switching off Oberon instead.
+        if (morgana.fittedTo(room.playerIds.length).oberonEnabled == morgana.oberonEnabled) {
+          game.settings = morgana;
+        }
       }
       if (has(settings, 'questLogEnabled')) {
         game.settings = game.settings.withQuestLogEnabled(settings.questLogEnabled === true);
@@ -367,8 +373,34 @@ class AvalonSocket {
     return room.id;
   }
 
-  // Returns to the lobby when someone is missing, or after a game to change the
-  // roles or the players. Missing players lose their seat and can join again.
+  // In the lobby, the owner can remove someone who blocks the start. They may
+  // join again.
+  playerRemoved(socket, { playerId }) {
+    const sender = this.sender(socket);
+    if (!sender) {
+      return;
+    }
+    const { room, player } = sender;
+    if (room.game.closed || player.id != room.ownerId || playerId === player.id || !isText(playerId) || !room.hasPlayerId(playerId)) {
+      return;
+    }
+    clearTimeout(this.timers.get(playerId));
+    this.timers.delete(playerId);
+    this.store.delete('player', playerId);
+    this.io.to(playerId).emit('removed');
+    [...(this.io.sockets.adapter.rooms.get(playerId) || [])].forEach(id => {
+      const removed = this.io.sockets.sockets.get(id);
+      removed.leave(room.id);
+      removed.leave(playerId);
+      delete removed.data.playerId;
+      delete removed.data.roomId;
+    });
+    return this.advance(room.disconnectPlayer(playerId));
+  }
+
+  // Returns everyone to the lobby: because someone is missing or came too late,
+  // or to change the roles. That is up to the owner, unless the owner is the one
+  // who is missing. Missing players lose their seat and can join again.
   gameEnded(socket) {
     const sender = this.sender(socket);
     if (!sender) {
@@ -376,8 +408,8 @@ class AvalonSocket {
     }
     const { player } = sender;
     let { room } = sender;
-    const isOver = room.game.state == 'GAME_OVER' && player.id == room.ownerId;
-    if (!room.game.closed || (room.disconnectedPlayerIds.length == 0 && !isOver)) {
+    const mayEnd = player.id == room.ownerId || room.disconnectedPlayerIds.includes(room.ownerId);
+    if (!room.game.closed || !mayEnd) {
       return;
     }
     room.disconnectedPlayerIds.forEach(id => {

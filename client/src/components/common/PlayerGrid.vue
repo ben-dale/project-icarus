@@ -8,10 +8,10 @@
       :leader="player.id == leaderId"
       :acted="showReady && player.ready"
       :absent="player.absent"
-      :selectable="selectable"
+      :selectable="selectable && player.id != fixedId"
       :selected="selectable && selectedIds.includes(player.id)"
       :disabled="selectable && full && !selectedIds.includes(player.id)"
-      @click="selectable && $emit('toggle', player.id)"
+      @click="selectable && player.id != fixedId && $emit('toggle', player.id)"
     />
   </div>
 </template>
@@ -28,6 +28,7 @@ export default {
     leaderId: String,
     showReady: Boolean, // tick those who are done
     selectable: Boolean,
+    fixedId: String, // cannot be selected
     selectedIds: { type: Array, default: () => [] },
     full: Boolean // nobody else can be selected
   },

@@ -124,20 +124,22 @@ export default {
         Game: {
           wholeScreen: true,
           props: {
+            roomId: "BKRTMZ",
             game: this.game,
             players,
             playerId: this.player.id,
             team: this.player.team,
             role: this.player.role,
             metadata: this.player.team == "EVIL" ? ["333"] : [],
-            isOwner: this.player.id == "111",
+            isOwner: true,
             vote: "",
             isPlayerReady: false
           }
         },
         Lobby: { wholeScreen: true, props: { players, room, playerId: "111", minPlayers: 5, isPlayerReady: true } },
-        RoleReveal: { wholeScreen: true, props: { ...role, isPlayerReady: false } },
+        RoleReveal: { wholeScreen: true, props: { ...role, roomId: "BKRTMZ", isOwner: true, isPlayerReady: false } },
         RoleCard: { props: role },
+        GameMenu: { props: { roomId: "BKRTMZ", canEnd: true, proposals, players } },
         RolePeek: { props: role },
         PlayerSelection: {
           props: {
@@ -187,7 +189,7 @@ export default {
         VoteHistory: { props: { proposals, players } },
         Waiting: { props: { title: "Waiting", lines: ["waiting", "here is another line"], players, leaderId: "111", waitingText } },
         AbsentPlayers: {
-          props: { roomId: "BKRTMZ", players: players.slice(0, 2), playerId: "333", requests: [{ id: "1", playerId: "222", approvedIds: ["444"], needed: 3 }] }
+          props: { roomId: "BKRTMZ", canEnd: true, players: players.slice(0, 2), playerId: "333", requests: [{ id: "1", playerId: "222", approvedIds: ["444"], needed: 3 }] }
         },
         SeatChooser: { props: { players: players.slice(0, 2), refusal: "denied" } },
         RoomClosed: {},

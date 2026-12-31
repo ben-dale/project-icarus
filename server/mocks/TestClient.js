@@ -78,6 +78,7 @@ class TestClient {
   quest(currentQuest) { this.socket.emit('room-updated', { game: { currentQuest } }); }
   settings(settings) { this.socket.emit('room-updated', { game: { settings } }); }
   endGame() { this.socket.emit('game-ended'); }
+  remove(playerId) { this.socket.emit('player-removed', { playerId }); }
   close() { this.socket.close(); }
 
 }
