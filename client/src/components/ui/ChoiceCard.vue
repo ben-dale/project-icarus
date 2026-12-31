@@ -2,7 +2,7 @@
   <button
     type="button"
     :aria-pressed="selected"
-    :class="['flex min-h-36 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 p-4 transition-colors', (selected ? 'border-gold bg-gold text-ink' : 'border-gold/60 bg-surface text-ivory')]"
+    :class="['flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 p-4 transition-colors', (selected ? 'border-gold bg-gold text-ink' : 'border-gold/60 bg-surface text-ivory')]"
   >
     <GameIcon :name="icon" class="size-12!" />
     <span class="font-title text-lg">{{label}}</span>

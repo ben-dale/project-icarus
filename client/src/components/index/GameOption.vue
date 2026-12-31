@@ -1,26 +1,23 @@
 <template>
-  <div class="card bg-dark border-primary text-light">
-    <h5 class="card-header border-primary text-center">{{name}}</h5>
-    <div class="card-body text-center bg-dark">
-      <p v-if="description" class="card-text">{{description}}</p>
-      <p>Based on the original board game.</p>
-      <p
-        class="card-subtitle"
-      ><b>{{minPlayers}} - {{maxPlayers}} players{{teams == 0 ? '' : ', ' + teams + ' teams'}}</b></p>
+  <AppCard :title="name">
+    <div class="grid gap-3 text-center">
+      <p v-if="description">{{description}}</p>
+      <p class="text-muted">Based on the original board game.</p>
+      <p class="font-semibold">{{minPlayers}} - {{maxPlayers}} players{{teams == 0 ? '' : ', ' + teams + ' teams'}}</p>
+      <p v-if="comingSoon" class="text-muted">Coming Soon!</p>
+      <AppButton v-else @click="$emit('play')">Create lobby</AppButton>
     </div>
-    <div v-if="!comingSoon" class="card-footer bg-primary">
-      <button class="btn btn-md btn-secondary w-100" @click="$emit('play')">Create lobby</button>
-    </div>
-     <div v-if="comingSoon" class="card-footer bg-primary text-center">
-      Coming Soon!
-    </div>
-  </div>
+  </AppCard>
 </template>
 
 <script>
+import AppButton from "@/components/ui/AppButton.vue";
+import AppCard from "@/components/ui/AppCard.vue";
+
 export default {
   emits: ["play"],
   name: "GameOption",
+  components: { AppButton, AppCard },
   props: {
     name: String,
     description: String,

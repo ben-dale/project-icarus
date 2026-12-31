@@ -1,66 +1,37 @@
 <template>
-  <div class="col-12">
-    <div class="card bg-primary text-light">
-      <div class="card-body py-4 bg-dark text-center">
-        <p class="card-text">{{organiser}} has proposed the following team:</p>
-        <div class="row pb-3">
-          <div
-            v-for="(name, index) in names"
-            :key="index"
-            :class="['card-text mb-2 col-12']"
-          >
-            <div class="bg-primary py-1">{{name}}</div>
-          </div>
-        </div>
-        <div class="row mb-4">
-          <div class="col-12">
-            <p class="card-text">Do you approve or reject this proposal?</p>
-            <p
-              class="card-text"
-            >Everyone will see your vote. More than half of the players must approve, so a tie rejects the team.</p>
-            <p
-              class="card-text"
-            >Evil wins if five teams in a row are rejected. Rejected so far: {{disagreements}}.</p>
-          </div>
-        </div>
-        <div class="row">
-          <div class="col-6">
-            <button
-              :class="[(vote == 'APPROVE' ? 'btn-info' : 'border-secondary'), 'btn text-white w-100 py-4 sim-approve-button']"
-              @click="approve(true)"
-            >Approve</button>
-          </div>
-          <div class="col-6">
-            <button
-              :class="[(vote == 'REJECT' ? 'btn-info' : 'border-secondary'), 'btn text-white w-100 py-4 sim-reject-button']"
-              @click="approve(false)"
-            >Reject</button>
-          </div>
-        </div>
-      </div>
-      <ActionBar :text="vote == '' ? 'Tap Approve or Reject to vote.' : waitingText + ' You can change your vote until then.'" />
+  <section class="flex flex-1 flex-col gap-4">
+    <StepHeading title="Vote on the team" :lines="[`${organiser} has proposed the following team:`]" />
+    <PlayerGrid :players="team" :leaderId="leaderId" />
+    <div class="grid gap-2 text-center text-sm text-muted">
+      <p class="text-base text-ivory">Do you approve or reject this proposal?</p>
+      <p>Everyone will see your vote. More than half of the players must approve, so a tie rejects the team.</p>
+      <p>Evil wins if five teams in a row are rejected. Rejected so far: {{disagreements}}.</p>
     </div>
-  </div>
+    <div class="mt-auto grid grid-cols-2 gap-3">
+      <ChoiceCard icon="shield" label="Approve" :selected="vote == 'APPROVE'" @click="$emit('player-approve-proposal', true)" />
+      <ChoiceCard icon="broken-shield" label="Reject" :selected="vote == 'REJECT'" @click="$emit('player-approve-proposal', false)" />
+    </div>
+    <ActionBar :text="vote ? waitingText + ' You can change your vote until then.' : 'Tap Approve or Reject to vote.'" />
+  </section>
 </template>
 
 <script>
 import ActionBar from "@/components/common/ActionBar.vue";
+import PlayerGrid from "@/components/common/PlayerGrid.vue";
+import ChoiceCard from "@/components/ui/ChoiceCard.vue";
+import StepHeading from "@/components/ui/StepHeading.vue";
 
 export default {
   emits: ["player-approve-proposal"],
   name: "QuestProposalVoteInput",
-  components: { ActionBar },
+  components: { ActionBar, ChoiceCard, PlayerGrid, StepHeading },
   props: {
     organiser: String,
-    names: Array,
+    leaderId: String,
+    team: Array,
     disagreements: Number,
     vote: String,
     waitingText: String
-  },
-  methods: {
-    approve(approve) {
-      this.$emit("player-approve-proposal", approve);
-    }
   }
 };
 </script>

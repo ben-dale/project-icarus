@@ -1,58 +1,50 @@
 <template>
-  <div class="col-12">
-    <div class="card bg-primary text-light">
-      <div class="card-body bg-dark text-center">
-        <div class="row">
-          <div class="col-12">
-            <h5 v-if="questResult != ''">The quest has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.</h5>
-            <p v-if="!playerIsOrganiser">{{organiserName}} is revealing the results of the quest...</p>
-            <p v-if="playerIsOrganiser">You are revealing the results of the quest to everyone.</p>
-            <p v-if="sabotagesToFail > 1">This quest only fails with two Sabotages.</p>
-          </div>
+  <section class="flex flex-1 flex-col gap-4">
+    <StepHeading title="The result" :lines="lines" />
+    <div class="grid grid-cols-2 gap-3">
+      <template v-for="(result, index) in results" :key="index">
+        <div
+          v-if="result.revealed"
+          :class="['turn-over flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl', (result.choice == 'SABOTAGE' ? 'bg-evil' : 'bg-good')]"
+        >
+          <GameIcon :name="result.choice == 'SABOTAGE' ? 'dagger' : 'chalice'" class="size-9!" />
+          {{result.choice == 'SABOTAGE' ? 'Sabotage' : 'Succeed'}}
         </div>
-
-        <div class="row">
-          <div
-            v-for="(result, index) in results"
-            :key="index"
-            :class="['col-12 mt-2']"
-          >
-            <button
-              v-if="!result.revealed"
-              :class="['sim-reveal-button-' + index, 'btn btn-secondary btn py-3 w-100']"
-              v-on:click="revealQuestVote(index)"
-              :disabled="!playerIsOrganiser"
-            >Reveal</button>
-            <button
-              v-if="result.revealed && result.choice === 'SUCCEED'"
-              class="btn btn-info btn py-3 w-100"
-              disabled
-            >Succeed</button>
-            <button
-              v-if="result.revealed && result.choice === 'SABOTAGE'"
-              class="btn btn-danger btn py-3 w-100"
-              disabled
-            >Sabotage</button>
-          </div>
-        </div>
-      </div>
-      <ActionBar
-        :label="playerIsOrganiser ? 'Continue' : ''"
-        :disabled="questResult == ''"
-        :text="waitingText"
-        @action="$emit('player-ready')"
-      />
+        <button
+          v-else
+          type="button"
+          class="min-h-24 rounded-xl border-2 border-gold/60 bg-surface font-semibold disabled:border-line disabled:text-muted"
+          :disabled="!playerIsOrganiser"
+          @click="$emit('reveal-quest-vote', index)"
+        >Reveal</button>
+      </template>
     </div>
-  </div>
+    <p
+      v-if="questResult"
+      :class="['flex items-center justify-center gap-2 rounded-xl p-3 text-center font-title text-lg', (questResult == 'FAIL' ? 'bg-evil' : 'bg-good')]"
+      role="status"
+    >
+      <GameIcon :name="questResult == 'FAIL' ? 'dagger' : 'chalice'" />
+      The quest has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.
+    </p>
+    <ActionBar
+      :label="playerIsOrganiser ? 'Continue' : ''"
+      :disabled="!questResult"
+      :text="waitingText"
+      @action="$emit('player-ready')"
+    />
+  </section>
 </template>
 
 <script>
 import ActionBar from "@/components/common/ActionBar.vue";
+import GameIcon from "@/components/ui/GameIcon.vue";
+import StepHeading from "@/components/ui/StepHeading.vue";
 
 export default {
   emits: ["player-ready", "reveal-quest-vote"],
   name: "QuestResultReveal",
-  components: { ActionBar },
+  components: { ActionBar, GameIcon, StepHeading },
   props: {
     playerIsOrganiser: Boolean,
     organiserName: String,
@@ -61,17 +53,18 @@ export default {
     sabotagesToFail: Number,
     waitingText: String
   },
-  methods: {
-    revealQuestVote(index) {
-      this.$emit("reveal-quest-vote", index);
+  computed: {
+    lines() {
+      const lines = [
+        this.playerIsOrganiser
+          ? "You are revealing the results of the quest to everyone."
+          : `${this.organiserName} is revealing the results of the quest...`
+      ];
+      if (this.sabotagesToFail > 1) {
+        lines.push("This quest only fails with two Sabotages.");
+      }
+      return lines;
     }
   }
 };
 </script>
-
-<style scoped>
-.btn-danger:disabled,
-.btn-info:disabled {
-  opacity: 1;
-}
-</style>

@@ -1,15 +1,14 @@
 <template>
-  <button
-    @click="click"
-    type="button"
-    :class="['sim-ready-button', 'btn', 'btn-success', 'w-100', (isPlayerReady ? 'btn-warning' : 'btn-success')]"
-    :disabled="disabled"
-  >{{isPlayerReady ? 'Not ready' : 'Ready'}}</button>
+  <AppButton :variant="isPlayerReady ? 'quiet' : 'primary'" :disabled="disabled" @click="click">{{isPlayerReady ? 'Not ready' : 'Ready'}}</AppButton>
 </template>
+
 <script>
+import AppButton from "@/components/ui/AppButton.vue";
+
 export default {
   emits: ["player-not-ready", "player-ready"],
   name: "ReadyButton",
+  components: { AppButton },
   props: {
     isPlayerReady: Boolean,
     disabled: Boolean

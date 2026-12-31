@@ -47,9 +47,24 @@
     }
   }
 
+  /* A vote that is being revealed. */
+  .turn-over {
+    animation: turn-over 0.35s ease-out;
+  }
+
+  @keyframes turn-over {
+    from {
+      transform: rotateY(90deg);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .sheet {
       transition: none;
+    }
+
+    .turn-over {
+      animation: none;
     }
   }
 }

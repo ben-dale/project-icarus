@@ -1,23 +1,24 @@
 <template>
-  <div class="card bg-dark border border-primary text-light text-center">
-    <div class="card-body">
-      <p v-if="pendingName">Waiting for the other players to allow that you are {{pendingName}}.</p>
-      <template v-else>
-        <p>This game has started. If you were playing, who are you? The other players have to allow it.</p>
-        <button
-          v-for="player in players"
-          :key="player.id"
-          type="button"
-          class="btn btn-secondary w-100 mb-2"
-          @click="$emit('choose', player.id)"
-        >I am {{player.name}}</button>
-        <p v-if="message" class="mt-2 mb-0">{{message}}</p>
-      </template>
-    </div>
-  </div>
+  <AppCard class="text-center">
+    <p v-if="pendingName">Waiting for the other players to allow that you are {{pendingName}}.</p>
+    <template v-else>
+      <p class="mb-4">This game has started. If you were playing, who are you? The other players have to allow it.</p>
+      <AppButton
+        v-for="player in players"
+        :key="player.id"
+        class="mb-2"
+        variant="quiet"
+        @click="$emit('choose', player.id)"
+      >I am {{player.name}}</AppButton>
+      <p v-if="message" class="mt-2" role="status">{{message}}</p>
+    </template>
+  </AppCard>
 </template>
 
 <script>
+import AppButton from "@/components/ui/AppButton.vue";
+import AppCard from "@/components/ui/AppCard.vue";
+
 const MESSAGES = {
   busy: "Someone is already asking for this seat. Try again in a moment.",
   denied: "The other players did not allow it.",
@@ -29,6 +30,7 @@ const MESSAGES = {
 export default {
   emits: ["choose"],
   name: "SeatChooser",
+  components: { AppButton, AppCard },
   props: {
     players: Array,
     pendingId: String,

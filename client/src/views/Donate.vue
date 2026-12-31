@@ -1,14 +1,13 @@
 <template>
-  <div class="container">
-    <div class="row">
-      Coming soon
-    </div>
-  </div>
+  <GameScreen plain><p class="text-center">Coming soon</p></GameScreen>
 </template>
 
 
 <script>
+  import GameScreen from '@/components/ui/GameScreen.vue'
+
   export default {
-    name: 'Donate'
+    name: 'Donate',
+    components: { GameScreen }
   }
 </script>

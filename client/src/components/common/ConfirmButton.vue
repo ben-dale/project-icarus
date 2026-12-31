@@ -1,16 +1,15 @@
 <template>
-  <button
-    type="button"
-    :class="['btn w-100', (asking ? 'btn-danger' : 'btn-secondary')]"
-    @click="click"
-  >{{asking ? confirmLabel : label}}</button>
+  <AppButton :variant="asking ? 'danger' : 'quiet'" @click="click">{{asking ? confirmLabel : label}}</AppButton>
 </template>
 
 <script>
+import AppButton from "@/components/ui/AppButton.vue";
+
 // Needs a second tap within a few seconds.
 export default {
   emits: ["confirm"],
   name: "ConfirmButton",
+  components: { AppButton },
   props: {
     label: String,
     confirmLabel: String

@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 // Stands in for the server connection.
@@ -21,6 +21,8 @@ vi.mock('@/socket', () => ({ socket }))
 
 import AvalonGame from '@/views/AvalonGame.vue'
 import Home from '@/views/Home.vue'
+
+enableAutoUnmount(afterEach)
 
 const NAMES = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve']
 const ROLES = ['MERLIN', 'GUARD', 'GUARD', 'ASSASSIN', 'MINION']
@@ -77,6 +79,7 @@ async function openAs(index, room, { me = {}, players = {} } = {}) {
 }
 
 const button = (wrapper, text) => wrapper.findAll('button').find(b => b.text().startsWith(text))
+const sheet = (wrapper, title) => wrapper.find(`dialog[aria-label="${title}"]`)
 
 beforeEach(() => {
   localStorage.clear()
@@ -162,8 +165,24 @@ test('lobby: other players cannot change roles', async () => {
 
 test('role reveal shows Merlin the Evil team', async () => {
   const wrapper = await openAs(0, makeRoom({ screen: 'ROLE_REVEAL' }), { me: { metadata: ['3', '4'] } })
+  expect(wrapper.text()).not.toContain('You are Merlin')
+  expect(button(wrapper, 'Ready').attributes('disabled')).toBeDefined()
+
+  const hold = button(wrapper, 'Hold')
+  await hold.trigger('pointerdown')
   expect(wrapper.text()).toContain('You are Merlin')
   expect(wrapper.findAll('.sim-team-mate').map(e => e.text())).toStrictEqual(['Dan', 'Eve'])
+
+  await hold.trigger('pointerup')
+  expect(wrapper.text()).not.toContain('You are Merlin')
+  await button(wrapper, 'Ready').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { ready: true })
+})
+
+test('role reveal: ready can be taken back after the page was loaded again', async () => {
+  const wrapper = await openAs(0, makeRoom({ screen: 'ROLE_REVEAL' }), { players: { 0: { ready: true } } })
+  await button(wrapper, 'Not ready').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('player-updated', { ready: false })
 })
 
 const ALL_ROLES = { percivalEnabled: true, morganaEnabled: true, oberonEnabled: true }
@@ -183,6 +202,7 @@ test.each([
 ])('role text of %s with %o', async (role, settings, included, excluded) => {
   const team = ['GUARD', 'MERLIN', 'PERCIVAL'].includes(role) ? 'GOOD' : 'EVIL'
   const wrapper = await openAs(0, makeRoom({ screen: 'ROLE_REVEAL', settings }), { me: { role, team } })
+  await button(wrapper, 'Hold').trigger('pointerdown')
   included.forEach(text => expect(wrapper.text()).toContain(text))
   excluded.forEach(text => expect(wrapper.text()).not.toContain(text))
 })
@@ -199,10 +219,16 @@ test('explains the voting rules', async () => {
       expect(wrapper.text().includes('This quest only fails with two Sabotages')).toBe(shown)
     }
   }
-  wrapper = await openAs(0, makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds } }))
-  expect(wrapper.text()).toContain('Good players can only choose Succeed')
-  wrapper = await openAs(3, makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds } }))
-  expect(wrapper.text()).not.toContain('Good players can only')
+})
+
+test('a quest looks the same for Good and Evil', async () => {
+  const room = makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds: ['0', '3'] } })
+  const good = await openAs(0, room)
+  const evil = await openAs(3, room)
+  expect(good.html()).toBe(evil.html())
+  await button(good, 'Succeed').trigger('click')
+  await button(evil, 'Succeed').trigger('click')
+  expect(good.html()).toBe(evil.html())
 })
 
 test.each([
@@ -211,7 +237,7 @@ test.each([
   ['Five teams in a row were rejected', 5, ['FAIL', 'FAIL']]
 ])('says why Evil won: %s', async (reason, disagreements, results) => {
   const wrapper = await openAs(0, finished(results, { result: 'EVIL', currentQuest: { disagreements } }))
-  expect(wrapper.find('.card-title').text()).toBe(`${reason}. Evil has taken the win!`)
+  expect(wrapper.find('h1').text()).toBe(`${reason}. Evil has taken the win!`)
 })
 
 test('leader picks a team while the others wait', async () => {
@@ -250,7 +276,10 @@ test('voting on a team, and the result', async () => {
 test('only Evil can sabotage, and only the team votes', async () => {
   const room = makeRoom({ state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds: ['0', '3'] } })
   let wrapper = await openAs(0, room)
-  expect(button(wrapper, 'Sabotage').attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).not.toContain('Good players can only')
+  await button(wrapper, 'Sabotage').trigger('click')
+  expect(wrapper.text()).toContain('Good players can only choose Succeed')
+  expect(button(wrapper, 'Confirm').attributes('disabled')).toBeDefined()
 
   wrapper = await openAs(3, room)
   await button(wrapper, 'Sabotage').trigger('click')
@@ -270,7 +299,7 @@ test('only Evil can sabotage, and only the team votes', async () => {
 test('leader reveals the votes one by one', async () => {
   const votes = [{ choice: 'SABOTAGE', revealed: true }, { choice: '', revealed: false }]
   const wrapper = await openAs(0, makeRoom({ state: 'QUEST_RESULT_REVEAL', currentQuest: { votes } }))
-  expect(button(wrapper, 'Sabotage')).toBeDefined()
+  expect(wrapper.find('main').text()).toContain('Sabotage')
   await button(wrapper, 'Reveal').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { currentQuest: { voteToReveal: 1 } } })
 })
@@ -316,7 +345,7 @@ test('game over shows all roles and the choice of the Assassin', async () => {
 test('shows the role only while the button is held', async () => {
   const wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSAL' }), { me: { metadata: ['3', '4'] } })
   expect(wrapper.text()).not.toContain('You are Merlin')
-  const hold = wrapper.find('.role-peek-button')
+  const hold = button(wrapper, 'Hold')
   await hold.trigger('pointerdown')
   expect(wrapper.text()).toContain('You are Merlin')
   expect(wrapper.findAll('.sim-team-mate').map(e => e.text())).toStrictEqual(['Dan', 'Eve'])
@@ -334,16 +363,22 @@ test('board and vote history', async () => {
   let wrapper = await openAs(0, room)
   expect(wrapper.text()).toContain('Rejected teams in a row: 1 of 5')
   expect(wrapper.text()).toContain('Leader: Eve, then Ann')
-  expect(wrapper.text()).toContain('2 ✗')
-  expect(wrapper.text()).toContain('Quest 4 only fails with two Sabotages')
-  const history = wrapper.find('details').text()
+  expect(wrapper.text()).toContain('2 Sabotages')
+  expect(wrapper.text()).not.toContain('Quest 4 only fails')
+  expect(sheet(wrapper, 'Vote history').attributes('open')).toBeUndefined()
+  await button(wrapper, 'History').trigger('click')
+  expect(sheet(wrapper, 'Vote history').attributes('open')).toBeDefined()
+  const history = sheet(wrapper, 'Vote history').text()
   expect(history).toContain('Eve proposed Ann and Eve')
   expect(history).toContain('Rejected: Ann, Bob, Cat and Dan')
 
   room.game.settings.questLogEnabled = false
   wrapper = await openAs(0, room)
-  expect(wrapper.find('details').exists()).toBe(false)
+  expect(button(wrapper, 'History')).toBeUndefined()
   expect(wrapper.text()).toContain('Leader: Eve')
+
+  wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING', currentQuest: { id: 4 } }))
+  expect(wrapper.text()).toContain('Quest 4 only fails with two Sabotages')
 })
 
 test('a name can only be used once', async () => {
@@ -359,6 +394,9 @@ test('the game goes on without a player who left', async () => {
   expect(wrapper.text()).toContain('Bob has lost the connection')
   expect(wrapper.text()).toContain('Select 2 players')
   expect(button(wrapper, 'Allow')).toBeUndefined()
+  expect(sheet(wrapper, 'Missing players').attributes('open')).toBeUndefined()
+  await button(wrapper, 'Bob has lost').trigger('click')
+  expect(sheet(wrapper, 'Missing players').attributes('open')).toBeDefined()
   await button(wrapper, 'Copy link').trigger('click')
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
   await button(wrapper, 'Back to the lobby').trigger('click')
@@ -370,15 +408,66 @@ test('players allow or deny that someone returns on another device', async () =>
   const asked = (approvedIds) => makeRoom({ state: 'QUEST_PROPOSING' }, {
     disconnectedPlayerIds: ['1'], seatRequests: [{ id: 'q1', playerId: '1', approvedIds, needed: 3 }]
   })
-  const wrapper = await openAs(0, asked(['2']))
+  const wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING' }, { disconnectedPlayerIds: ['1'] }))
+  const isOpen = () => sheet(wrapper, 'Missing players').attributes('open') !== undefined
+  expect(isOpen()).toBe(false)
+  await receive('room-updated', asked(['2']))
+  expect(isOpen()).toBe(true) // by itself
   expect(wrapper.text()).toContain("take over Bob's seat")
   expect(wrapper.text()).toContain('Allowed by 1 of 3')
   await button(wrapper, 'Allow').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('seat-answered', { requestId: 'q1', allow: true })
+  expect(isOpen()).toBe(false)
   await button(wrapper, 'Deny').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('seat-answered', { requestId: 'q1', allow: false })
   await receive('room-updated', asked(['2', '0']))
   expect(button(wrapper, 'Allow').attributes('disabled')).toBeDefined()
+  expect(isOpen()).toBe(false)
+})
+
+test('vibrates only when it becomes your turn', async () => {
+  const vibrate = vi.fn()
+  Object.assign(navigator, { vibrate })
+  const waiting = (...waitingFor) => makeRoom({ state: 'QUEST_PROPOSAL', waitingFor })
+  await openAs(0, waiting('0', '1')) // already your turn when the page opens
+  expect(vibrate).not.toHaveBeenCalled()
+  await receive('room-updated', waiting('1'))
+  await receive('room-updated', waiting('0'))
+  expect(vibrate).toHaveBeenCalledTimes(1)
+  await receive('room-updated', waiting('0', '2'))
+  expect(vibrate).toHaveBeenCalledTimes(1)
+
+  delete navigator.vibrate // iPhones
+  await receive('room-updated', waiting('1'))
+  await receive('room-updated', waiting('0'))
+})
+
+test('keeps the screen on during a game', async () => {
+  const release = vi.fn()
+  const request = vi.fn().mockResolvedValue({ release })
+  Object.assign(navigator, { wakeLock: { request } })
+  const wrapper = await openAs(0, makeRoom({ closed: false, screen: 'LOBBY' }))
+  expect(request).not.toHaveBeenCalled()
+  await receive('room-updated', makeRoom({ state: 'QUEST_PROPOSING' }))
+  expect(request).toHaveBeenCalledTimes(1)
+  document.dispatchEvent(new Event('visibilitychange')) // back from another app
+  expect(request).toHaveBeenCalledTimes(2)
+  await nextTick()
+  wrapper.unmount()
+  expect(release).toHaveBeenCalled()
+
+  request.mockRejectedValue(new Error('battery low'))
+  ;(await openAs(0, makeRoom({ state: 'QUEST_PROPOSING' }))).unmount()
+  delete navigator.wakeLock
+})
+
+test('shows the link when the browser cannot copy it', async () => {
+  delete navigator.clipboard
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null)
+  const wrapper = await openAs(0, makeRoom({ closed: false, screen: 'LOBBY' }))
+  await button(wrapper, 'Share').trigger('click')
+  expect(prompt).toHaveBeenCalledWith(expect.any(String), window.location.href)
+  prompt.mockRestore()
 })
 
 test('returning on another device', async () => {

@@ -1,70 +1,83 @@
 <template>
-  <div class="card bg-dark border border-danger text-light">
-    <div class="card-body text-center">
-      <div v-for="player in players" :key="player.id" class="mb-3">
-        <p class="mb-2">{{player.name}} has lost the connection.</p>
-        <div v-if="requestFor(player)">
-          <p class="mb-2">
-            Someone wants to take over {{player.name}}'s seat from another device and will see their role. Only allow it if you know that it is {{player.name}}.
-            Allowed by {{requestFor(player).approvedIds.length}} of {{requestFor(player).needed}} players needed.
-          </p>
-          <div class="row">
-            <div class="col-6">
-              <button
-                type="button"
-                class="btn btn-success w-100"
-                :disabled="requestFor(player).approvedIds.includes(playerId)"
-                @click="$emit('answer', requestFor(player).id, true)"
-              >Allow</button>
-            </div>
-            <div class="col-6">
-              <button
-                type="button"
-                class="btn btn-danger w-100"
-                @click="$emit('answer', requestFor(player).id, false)"
-              >Deny</button>
-            </div>
-          </div>
+  <div>
+    <button
+      type="button"
+      class="mt-2 min-h-11 w-full rounded-lg border border-line bg-raised px-3 py-1 text-sm"
+      @click="open = true"
+    >
+      {{joinNames(players.map(p => p.name))}} {{players.length == 1 ? 'has' : 'have'}} lost the connection.
+      <span class="text-gold underline">{{unanswered.length > 0 ? 'Allow a return?' : 'What now?'}}</span>
+    </button>
+    <BottomSheet title="Missing players" :open="open" @close="open = false">
+      <div v-for="{ player, request } in returning" :key="player.id" class="mb-4 rounded-lg border border-gold/30 p-3">
+        <p class="mb-3">
+          Someone wants to take over {{player.name}}'s seat from another device and will see their role. Only allow it if you know that it is {{player.name}}.
+          Allowed by {{request.approvedIds.length}} of {{request.needed}} players needed.
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <AppButton :disabled="request.approvedIds.includes(playerId)" @click="answer(request, true)">Allow</AppButton>
+          <AppButton variant="quiet" @click="answer(request, false)">Deny</AppButton>
         </div>
       </div>
-      <p>They come back by opening the game again. On another device they open the link, and you then allow it.</p>
-      <button
-        type="button"
-        @click="copyLink"
-        :class="[(copied ? 'btn-primary' : 'btn-secondary'), 'btn w-100 mb-3']"
-      >{{copied ? 'Copied!' : 'Copy link'}}</button>
-      <ConfirmButton
-        label="Back to the lobby without them"
-        confirmLabel="End this game for everyone?"
-        @confirm="$emit('end-game')"
-      />
-    </div>
+      <p class="mb-4">They come back by opening the game again. On another device they open the link, and you then allow it.</p>
+      <div class="grid gap-3">
+        <CopyLinkButton label="Copy link" />
+        <ConfirmButton
+          label="Back to the lobby without them"
+          confirmLabel="End this game for everyone?"
+          @confirm="$emit('end-game')"
+        />
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
 <script>
 import ConfirmButton from "@/components/common/ConfirmButton.vue";
+import CopyLinkButton from "@/components/common/CopyLinkButton.vue";
+import AppButton from "@/components/ui/AppButton.vue";
+import BottomSheet from "@/components/ui/BottomSheet.vue";
+import { joinNames } from "@/names";
 
+// A slim notice that opens the details. They open by themselves when someone
+// asks for a seat, because that needs an answer.
 export default {
   emits: ["end-game", "answer"],
   name: "AbsentPlayers",
-  components: { ConfirmButton },
+  components: { AppButton, BottomSheet, ConfirmButton, CopyLinkButton },
   props: {
     players: Array,
     playerId: String, // of the player who is looking
     requests: Array
   },
   data() {
-    return { copied: false };
+    return { open: false };
+  },
+  computed: {
+    returning() {
+      return this.players
+        .map(player => ({ player, request: this.requests.find(r => r.playerId == player.id) }))
+        .filter(({ request }) => request);
+    },
+    unanswered() {
+      return this.requests.filter(r => !r.approvedIds.includes(this.playerId)).map(r => r.id);
+    }
+  },
+  watch: {
+    unanswered: {
+      immediate: true,
+      handler(ids, before = []) {
+        if (ids.some(id => !before.includes(id))) {
+          this.open = true;
+        }
+      }
+    }
   },
   methods: {
-    requestFor(player) {
-      return this.requests.find(r => r.playerId == player.id);
-    },
-    async copyLink() {
-      await navigator.clipboard.writeText(window.location.href);
-      this.copied = true;
-      setTimeout(() => (this.copied = false), 1000);
+    joinNames,
+    answer(request, allow) {
+      this.$emit("answer", request.id, allow);
+      this.open = this.unanswered.some(id => id != request.id);
     }
   }
 };

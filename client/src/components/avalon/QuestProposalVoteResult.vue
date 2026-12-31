@@ -1,67 +1,47 @@
 <template>
-  <div class="col-12">
-    <div class="card bg-primary text-light">
-      <h5
-        :class="['card-header text-center text-white', (proposalAccepted ? 'bg-info' : 'bg-danger')]"
-      >Team {{proposalAccepted ? 'accepted' : 'rejected'}}</h5>
-      <div class="card-body bg-dark text-center">
-        <p>Proposed team: {{joinNames(names)}}</p>
-        <div class="row">
-          <div class="col-6">
-            <div class="row">
-              <div class="col-12">
-                <p class="card-text">Approve</p>
-              </div>
-            </div>
-            <hr class="border border-primary" />
-            <div class="row">
-              <div
-                class="col-12 mt-2"
-                v-for="(player, index) in players.filter(p => p.vote == 'APPROVE')"
-                :key="index"
-              >
-                <div class="card-text bg-primary py-1">{{player.name}}</div>
-              </div>
-            </div>
-          </div>
-          <div class="col-6">
-            <div class="row">
-              <div class="col-12">
-                <p class="card-text">Reject</p>
-              </div>
-            </div>
-            <hr class="border border-primary" />
-            <div class="row">
-              <div
-                class="col-12 mt-2"
-                v-for="(player, index) in players.filter(p => p.vote == 'REJECT')"
-                :key="index"
-              >
-                <div class="card-text bg-primary py-1">{{player.name}}</div>
-              </div>
-            </div>
-          </div>
-        </div>
+  <section class="flex flex-1 flex-col gap-4">
+    <StepHeading
+      :title="'Team ' + (proposalAccepted ? 'accepted' : 'rejected')"
+      :lines="['Proposed team: ' + joinNames(names)]"
+    />
+    <div class="grid grid-cols-2 gap-3">
+      <div v-for="side in sides" :key="side.vote" class="rounded-xl border border-line bg-surface p-3 text-center">
+        <h2 class="mb-3 flex items-center justify-center gap-2 font-semibold">
+          <GameIcon :name="side.icon" class="text-gold" />{{side.title}}
+        </h2>
+        <ul class="grid gap-2">
+          <li v-for="player in side.players" :key="player.id" class="turn-over rounded-lg bg-raised py-2">{{player.name}}</li>
+        </ul>
       </div>
-      <ActionBar :label="canContinue ? 'Continue' : ''" :text="waitingText" @action="$emit('player-ready')" />
     </div>
-  </div>
+    <ActionBar :label="canContinue ? 'Continue' : ''" :text="waitingText" @action="$emit('player-ready')" />
+  </section>
 </template>
 
 <script>
 import ActionBar from "@/components/common/ActionBar.vue";
+import GameIcon from "@/components/ui/GameIcon.vue";
+import StepHeading from "@/components/ui/StepHeading.vue";
 import { joinNames } from "@/names";
 
 export default {
   emits: ["player-ready"],
   name: "QuestProposalVoteResult",
-  components: { ActionBar },
+  components: { ActionBar, GameIcon, StepHeading },
   props: {
     names: Array,
     players: Array,
     proposalAccepted: Boolean,
     canContinue: Boolean,
     waitingText: String
+  },
+  computed: {
+    sides() {
+      return [
+        { vote: "APPROVE", title: "Approve", icon: "shield" },
+        { vote: "REJECT", title: "Reject", icon: "broken-shield" }
+      ].map(side => ({ ...side, players: this.players.filter(p => p.vote == side.vote) }));
+    }
   },
   methods: { joinNames }
 };

@@ -12,12 +12,13 @@
             class="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-ivory text-xs font-bold text-night"
           >2</span>
         </span>
-        <span class="text-xs text-muted">{{caption(quest)}}</span>
+        <span class="text-[0.6875rem] whitespace-nowrap text-muted" aria-hidden="true">{{caption(quest)}}</span>
         <span class="sr-only">{{description(quest)}}</span>
       </li>
     </ol>
-    <div class="mt-2 flex items-center justify-center gap-2 text-xs text-muted">
-      <span>Rejected teams</span>
+    <div class="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted">
+      <span v-if="leaders">Leader: {{leaders[0]}}, then {{leaders[1]}}</span>
+      <span>Rejected teams in a row: {{disagreements}} of 5</span>
       <span class="flex gap-1" aria-hidden="true">
         <span
           v-for="i in 5"
@@ -25,8 +26,8 @@
           :class="['size-2.5 rounded-full border', (i <= disagreements ? 'border-ivory bg-ivory' : 'border-line')]"
         ></span>
       </span>
-      <span>{{disagreements}} of 5</span>
     </div>
+    <p v-if="currentIsHard" class="mt-1 text-center text-xs">Quest {{currentId}} only fails with two Sabotages.</p>
   </div>
 </template>
 
@@ -39,7 +40,13 @@ export default {
   props: {
     quests: Array,
     currentId: Number,
-    disagreements: Number
+    disagreements: Number,
+    leaders: Array // names of the current and the next leader, if there is one
+  },
+  computed: {
+    currentIsHard() {
+      return this.quests.some(q => q.id == this.currentId && !q.result && q.sabotagesToFail > 1);
+    }
   },
   methods: {
     look(quest) {
@@ -56,12 +63,12 @@ export default {
       if (!quest.result) {
         return `Quest ${quest.id}`;
       }
-      return quest.sabotages == 0 ? "Success" : `${quest.sabotages} Sabot.`;
+      return quest.sabotages == 0 ? "Success" : `${quest.sabotages} Sabotage${quest.sabotages == 1 ? "" : "s"}`;
     },
     description(quest) {
       const parts = [`Quest ${quest.id}, ${quest.requiredPlayers} players`];
       if (quest.result) {
-        parts.push(`${quest.result == "SUCCEED" ? "succeeded" : "failed"} with ${quest.sabotages} Sabotages`);
+        parts.push(`${quest.result == "SUCCEED" ? "succeeded" : "failed"} with ${quest.sabotages} Sabotage${quest.sabotages == 1 ? "" : "s"}`);
       }
       if (quest.sabotagesToFail > 1) {
         parts.push("only fails with two Sabotages");

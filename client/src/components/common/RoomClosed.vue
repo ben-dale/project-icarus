@@ -1,15 +1,16 @@
 <template>
-  <div class="col-12">
-    <div class="card bg-dark border border-primary">
-      <div class="card-body text-light py-5">
-        <div class="card-text text-center">{{message}}</div>
-      </div>
-    </div>
-  </div>
+  <AppCard class="text-center">
+    <p class="py-6">{{message}}</p>
+    <a href="/" class="block py-2 text-gold underline">To the home page</a>
+  </AppCard>
 </template>
+
 <script>
+import AppCard from "@/components/ui/AppCard.vue";
+
 export default {
   name: "RoomClosed",
+  components: { AppCard },
   props: {
     message: {
       type: String,

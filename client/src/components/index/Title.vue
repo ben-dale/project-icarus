@@ -1,16 +1,9 @@
 <template>
-  <div class="col-md-12 text-light text-center">
-    <img src="/logo.svg" width="500" class="img-fluid"/>
-  </div>
+  <h1 class="py-10 text-center font-title text-4xl text-gold">Project Icarus</h1>
 </template>
 
 <script>
 export default {
-  name: 'Title',
-}
+  name: "Title"
+};
 </script>
-
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style scoped>
-
-</style>

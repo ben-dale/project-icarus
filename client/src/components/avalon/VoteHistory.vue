@@ -1,18 +1,13 @@
 <template>
-  <details class="card bg-dark border border-primary text-light">
-    <summary class="card-header text-center">Vote history ({{proposals.length}})</summary>
-    <div class="card-body py-2">
-      <p v-if="proposals.length == 0" class="mb-0 text-center">No team has been voted on yet.</p>
-      <div v-for="(proposal, index) in newestFirst" :key="index" class="py-2">
-        <div>
-          <b>Quest {{proposal.questId}}: {{proposal.accepted ? 'accepted' : 'rejected'}}</b>
-        </div>
-        <div>{{names([proposal.leaderId])}} proposed {{names(proposal.playerIds)}}</div>
-        <div>Approved: {{names(proposal.approvedIds) || 'nobody'}}</div>
-        <div>Rejected: {{names(proposal.rejectedIds) || 'nobody'}}</div>
-      </div>
+  <div>
+    <p v-if="proposals.length == 0">No team has been voted on yet.</p>
+    <div v-for="(proposal, index) in newestFirst" :key="index" class="border-t border-line py-3">
+      <p class="font-semibold">Quest {{proposal.questId}}: {{proposal.accepted ? 'accepted' : 'rejected'}}</p>
+      <p>{{names([proposal.leaderId])}} proposed {{names(proposal.playerIds)}}</p>
+      <p class="text-muted">Approved: {{names(proposal.approvedIds) || 'nobody'}}</p>
+      <p class="text-muted">Rejected: {{names(proposal.rejectedIds) || 'nobody'}}</p>
     </div>
-  </details>
+  </div>
 </template>
 
 <script>

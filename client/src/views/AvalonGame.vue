@@ -1,117 +1,90 @@
 <template>
-  <div class="container">
-    <div
-      v-if="room && !isSeated && !room.game.closed && joinError != 'full'"
-      class="row"
+  <template v-if="isSeated">
+    <Lobby
+      v-if="room.game.screen == 'LOBBY'"
+      :playerId="playerId"
+      :room="room"
+      :players="shownPlayers"
+      :isPlayerReady="isPlayerReady"
+      :minPlayers="5"
+      @percival-enabled="percivalEnabled"
+      @oberon-enabled="oberonEnabled"
+      @morgana-enabled="morganaEnabled"
+      @quest-log-enabled="questLogEnabled"
+      @player-ready="readyUp"
+      @player-not-ready="notReady"
+    />
+    <RoleReveal
+      v-if="room.game.screen == 'ROLE_REVEAL'"
+      :players="shownPlayers"
+      :isPlayerReady="isPlayerReady"
+      :team="team"
+      :role="role"
+      :settings="room.game.settings"
+      :metadata="metadata"
+      @player-ready="readyUp"
+      @player-not-ready="notReady"
     >
-      <div class="col-12">
-        <div class="row my-3">
-          <div class="col-12 col-lg-8 offset-lg-2 text-center">
-            <h5 class="text-light">Enter your name</h5>
-          </div>
-        </div>
-        <div class="row">
-          <TextInput buttonText="Join" @submit="joinSession" :placeholder="'Name'" :length="8" />
-        </div>
-        <p v-if="joinError == 'name'" class="text-light text-center mt-3">Someone in this game already has that name. Please choose another.</p>
-      </div>
-    </div>
-    <div
-      v-if="room && !isSeated && room.game.closed && room.disconnectedPlayerIds.length > 0"
-      class="row"
-    >
-      <div class="col-12">
-        <SeatChooser class="mt-3" :players="room.absentPlayers || []" :pendingId="pendingSeatId" :refusal="seatRefusal" @choose="requestSeat" />
-      </div>
-    </div>
-    <div
-      v-if="room && !isSeated && room.game.closed && room.disconnectedPlayerIds.length == 0"
-      class="row"
-    >
-      <RoomClosed />
-    </div>
-
-    <div v-if="isSeated && room.game.closed && absentPlayers.length > 0" class="row">
-      <div class="col-12 pt-3 col-md-8 offset-md-2">
-        <AbsentPlayers
-          :players="absentPlayers"
-          :playerId="playerId"
-          :requests="room.seatRequests"
-          @answer="answerSeatRequest"
-          @end-game="endGame"
-        />
-      </div>
-    </div>
-    <div
-      v-if="isSeated && room.game.screen == 'LOBBY'"
-      class="row"
-    >
-      <Lobby
+      <AbsentPlayers
+        v-if="absentPlayers.length > 0"
+        :players="absentPlayers"
         :playerId="playerId"
-        :room="room"
-        :players="players"
-        :isPlayerReady="isPlayerReady"
-        :minPlayers="5"
-        @percival-enabled="percivalEnabled"
-        @oberon-enabled="oberonEnabled"
-        @morgana-enabled="morganaEnabled"
-        @quest-log-enabled="questLogEnabled"
-        @player-ready="readyUp"
-        @player-not-ready="notReady"
-      />
-    </div>
-
-    <div
-      v-if="isSeated && room.game.screen == 'ROLE_REVEAL'"
-      class="row"
-    >
-      <RoleReveal
-        :players="players"
-        :isPlayerReady="isPlayerReady"
-        :team="team"
-        :role="role"
-        :settings="room.game.settings"
-        :metadata="metadata"
-        @player-ready="readyUp"
-        @player-not-ready="notReady"
-      />
-    </div>
-
-    <div
-      v-if="isSeated && room.game.screen == 'GAME'"
-      class="row"
-    >
-      <Game
-        :game="room.game"
-        :players="players"
-        :team="team"
-        :role="role"
-        :vote="vote"
-        :metadata="metadata"
-        :playerId="playerId"
-        :isOwner="playerId == room.ownerId"
-        :isPlayerReady="isPlayerReady"
-        @reveal-quest-vote="revealQuestVote"
-        @propose-player-for-quest="proposePlayerForQuest"
-        @unpropose-player-for-quest="unproposePlayerForQuest"
-        @select-merlin-for-id="selectMerlinForId"
-        @unselect-merlin-for-id="unselectMerlinForId"
-        @player-ready="readyUp"
+        :requests="room.seatRequests"
+        @answer="answerSeatRequest"
         @end-game="endGame"
-        @player-approve-proposal="playerApproveVote"
-        @player-succeed-quest="playerSucceedQuest"
       />
-    </div>
+    </RoleReveal>
+    <Game
+      v-if="room.game.screen == 'GAME'"
+      :game="room.game"
+      :players="shownPlayers"
+      :team="team"
+      :role="role"
+      :vote="vote"
+      :metadata="metadata"
+      :playerId="playerId"
+      :isOwner="playerId == room.ownerId"
+      :isPlayerReady="isPlayerReady"
+      @reveal-quest-vote="revealQuestVote"
+      @propose-player-for-quest="proposePlayerForQuest"
+      @unpropose-player-for-quest="unproposePlayerForQuest"
+      @select-merlin-for-id="selectMerlinForId"
+      @unselect-merlin-for-id="unselectMerlinForId"
+      @player-ready="readyUp"
+      @end-game="endGame"
+      @player-approve-proposal="playerApproveVote"
+      @player-succeed-quest="playerSucceedQuest"
+    >
+      <AbsentPlayers
+        v-if="absentPlayers.length > 0"
+        :players="absentPlayers"
+        :playerId="playerId"
+        :requests="room.seatRequests"
+        @answer="answerSeatRequest"
+        @end-game="endGame"
+      />
+    </Game>
+  </template>
 
-    
-    <div v-if="roomMissing" class="row mt-3">
-      <RoomClosed message="This game does not exist or has expired." />
-    </div>
-    <div v-if="room && !isSeated && !room.game.closed && joinError == 'full'" class="row mt-3">
-      <RoomClosed message="This game is full." />
-    </div>
-
-  </div>
+  <GameScreen v-else plain>
+    <RoomClosed v-if="roomMissing" message="This game does not exist or has expired." />
+    <template v-else-if="room">
+      <SeatChooser
+        v-if="room.game.closed && room.disconnectedPlayerIds.length > 0"
+        :players="room.absentPlayers || []"
+        :pendingId="pendingSeatId"
+        :refusal="seatRefusal"
+        @choose="requestSeat"
+      />
+      <RoomClosed v-else-if="room.game.closed" />
+      <RoomClosed v-else-if="joinError == 'full'" message="This game is full." />
+      <template v-else>
+        <StepHeading title="Enter your name" />
+        <TextInput buttonText="Join" placeholder="Name" :length="8" @submit="joinSession" />
+        <p v-if="joinError == 'name'" class="text-center" role="alert">Someone in this game already has that name. Please choose another.</p>
+      </template>
+    </template>
+  </GameScreen>
 </template>
 
 <script>
@@ -122,12 +95,15 @@ import TextInput from "@/components/common/TextInput.vue";
 import Lobby from "@/components/common/Lobby.vue";
 import RoleReveal from "@/components/avalon/RoleReveal.vue";
 import Game from "@/components/avalon/Game.vue";
+import GameScreen from "@/components/ui/GameScreen.vue";
+import StepHeading from "@/components/ui/StepHeading.vue";
+import { keepScreenOn, vibrate } from "@/phone";
 import { socket } from "@/socket";
 import { loadSeat, saveSeat } from "@/seat";
 
 export default {
   name: "AvalonGame",
-  components: { AbsentPlayers, SeatChooser, TextInput, Lobby, RoleReveal, Game, RoomClosed },
+  components: { AbsentPlayers, SeatChooser, TextInput, Lobby, RoleReveal, Game, GameScreen, RoomClosed, StepHeading },
   props: {
     roomId: String
   },
@@ -157,12 +133,36 @@ export default {
           this.getPlayerById(this.playerId)
       );
     },
+    shownPlayers() {
+      return this.players.map(p => ({ ...p, absent: this.room.disconnectedPlayerIds.includes(p.id) }));
+    },
     absentPlayers() {
-      return this.room.disconnectedPlayerIds.map(this.getPlayerById).filter(p => p);
+      return this.shownPlayers.filter(p => p.absent);
+    },
+    isPlaying() {
+      return this.isSeated && this.room.game.closed;
+    },
+    // Null until it is known, so that opening the page does not count as a change.
+    isMyTurn() {
+      if (!this.isPlaying) {
+        return null;
+      }
+      return this.room.game.screen == "GAME" && this.room.game.waitingFor.includes(this.playerId);
     },
     isPlayerReady() {
       const player = this.getPlayerById(this.playerId);
       return Boolean(player && player.ready);
+    }
+  },
+  watch: {
+    isMyTurn(now, before) {
+      if (now && before === false) {
+        vibrate();
+      }
+    },
+    isPlaying(playing) {
+      this.letScreenOff?.();
+      this.letScreenOff = playing ? keepScreenOn() : null;
     }
   },
   created() {
@@ -199,6 +199,7 @@ export default {
     }
   },
   beforeUnmount() {
+    this.letScreenOff?.();
     Object.entries(this.listeners).forEach(([event, fn]) => socket.off(event, fn));
     socket.disconnect();
   },

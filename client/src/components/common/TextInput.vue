@@ -1,34 +1,27 @@
 <template>
-  <div class="col-md-12 col-lg-4 offset-lg-4">
-    <div class="row">
-      <div class="col-12">
-        <div class="input-group">
-          <input
-            v-model="name"
-            type="text"
-            class="form-control"
-            :placeholder="placeholder"
-            aria-label="Name"
-            aria-describedby="button-start"
-            :maxlength="length"
-            required
-          />
-          <button
-            v-on:click="submit"
-            class="btn btn-primary"
-            type="button"
-            id="button-start"
-          >{{buttonText}}</button>
-        </div>
-      </div>
-    </div>
+  <div class="flex gap-2">
+    <input
+      v-model="name"
+      type="text"
+      class="min-h-12 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base text-ivory placeholder:text-muted"
+      :placeholder="placeholder"
+      aria-label="Name"
+      autocomplete="off"
+      enterkeyhint="go"
+      :maxlength="length"
+      @keydown.enter="submit"
+    />
+    <div class="w-28"><AppButton @click="submit">{{buttonText}}</AppButton></div>
   </div>
 </template>
 
 <script>
+import AppButton from "@/components/ui/AppButton.vue";
+
 export default {
   emits: ["submit"],
   name: "TextInput",
+  components: { AppButton },
   props: {
     buttonText: String,
     placeholder: String,

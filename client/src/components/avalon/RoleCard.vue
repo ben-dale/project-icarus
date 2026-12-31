@@ -1,34 +1,33 @@
 <template>
-  <div>
-    <div class="card bg-dark border-primary text-center">
-      <h5
-        :class="['sim-role text-white card-header', (team == 'GOOD' ? 'sim-role-good bg-info' : 'sim-role-bad bg-danger')]"
-      >You are {{roleName}}</h5>
-      <div class="card-body text-white">
-        <p v-for="(line, index) in lines" :key="index" class="card-text">{{line}}</p>
-      </div>
-    </div>
-    <div v-if="knownPlayersTitle" class="card bg-dark border border-primary text-light mt-3">
-      <h5 class="card-header border-primary text-center">{{knownPlayersTitle}}</h5>
-      <div class="card-body">
-        <div class="row justify-content-center">
-          <div v-for="(name, index) in knownPlayers" :key="index" class="col-6">
-            <p
-              :class="['text-center card-text py-1 mb-2', (role == 'PERCIVAL' ? 'bg-info' : 'sim-team-mate bg-danger')]"
-            >{{name}}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- The same colours for every role, so that a glance from the side gives nothing away. -->
+  <AppCard :title="'You are ' + roleName">
+    <p class="mb-3 flex items-center justify-center gap-2 text-sm text-muted">
+      <GameIcon :name="team == 'GOOD' ? 'chalice' : 'dagger'" class="size-4!" />
+      You play for {{team == 'GOOD' ? 'Good' : 'Evil'}}
+    </p>
+    <p v-for="(line, index) in lines" :key="index" class="mb-2 text-sm">{{line}}</p>
+    <template v-if="knownPlayersTitle">
+      <h3 class="mt-4 mb-2 text-center font-semibold">{{knownPlayersTitle}}</h3>
+      <ul class="flex flex-wrap justify-center gap-2">
+        <li
+          v-for="(name, index) in knownPlayers"
+          :key="index"
+          :class="['rounded-lg border border-line bg-raised px-3 py-1', { 'sim-team-mate': role != 'PERCIVAL' }]"
+        >{{name}}</li>
+      </ul>
+    </template>
+  </AppCard>
 </template>
 
 <script>
+import AppCard from "@/components/ui/AppCard.vue";
+import GameIcon from "@/components/ui/GameIcon.vue";
 import { ROLE_NAMES, roleLines } from "@/roles";
 import { namesOf } from "@/names";
 
 export default {
   name: "RoleCard",
+  components: { AppCard, GameIcon },
   props: {
     team: String,
     role: String,

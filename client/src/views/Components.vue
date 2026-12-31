@@ -1,241 +1,30 @@
 <template>
-  <div class="container">
-    <div class="row pb-5 text-end">
-      <div class="col-12">
-        <select v-model="selectComponent">
-          <option
-            v-for="componentName in components"
-            :value="componentName"
-            :key="componentName"
-          >{{componentName}}</option>
-        </select>
-        <select v-if="['Game', 'Board'].includes(selectComponent)" v-model="selectScene" class="ms-2">
-          <option v-for="(scene, name) in scenes" :value="name" :key="name">{{name}}</option>
-        </select>
-        <select v-if="['RoleReveal', 'RoleCard', 'RolePeek'].includes(selectComponent)" v-model="selectRole" class="ms-2">
-          <option v-for="(role, name) in roles" :value="name" :key="name">{{name}}</option>
-        </select>
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'TextInput'">
-      <div class="col-12">
-        <TextInput buttonText="Enter" placeholder="Name" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'ReadyButton'">
-      <div class="col-12">
-        <ReadyButton :isPlayerReady="true" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'PlayerReadyBar'">
-      <div class="col-12">
-        <PlayerReadyBar :players="players" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'RoleReveal'">
-      <div class="col-12">
-        <RoleReveal
-          :players="players"
-          :team="roles[selectRole].team"
-          :role="roles[selectRole].role"
-          :metadata="roles[selectRole].metadata"
-          :settings="roles[selectRole].settings"
-          :isPlayerReady="true"
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'Lobby'">
-      <div class="col-12">
-        <Lobby :players="players" :isPlayerReady="true" />
-      </div>
-    </div>
-
-    <div class="row" v-if="selectComponent == 'Waiting'">
-      <div class="col-12">
-        <Waiting :lines="['waiting', 'here is another line']" waitingText="Waiting for Ben and Sam." />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'RoomClosed'">
-      <div class="col-12">
-        <RoomClosed />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'PlayerSelection'">
-      <div class="col-12">
-        <PlayerSelection
-          :body="['player selection', 'here is another line']"
-          :players="players"
-          :requiredPlayers="2"
-          :proposedPlayerIds="['111']"
-          buttonText="Propose team"
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'QuestResultReveal'">
-      <div class="col-12">
-        <QuestResultReveal
-          :playerIsOrganiser="true"
-          organiserName="Ben"
-          :results="[{choice: 'SABOTAGE', revealed: true},{choice: 'SUCCEED', revealed: true},{choice: '', revealed: false},{choice: '', revealed: false}]"
-          questResult=""
-          :sabotagesToFail="2"
-          waitingText="Waiting for Ben and Sam."
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'QuestProposalVoteResult'">
-      <div class="col-12">
-        <QuestProposalVoteResult
-          :names="['Ben', 'Sam']"
-          :players="players"
-          :proposalAccepted="true"
-          :canContinue="true"
-          waitingText="Waiting for Ben and Sam."
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'QuestProposalVoteInput'">
-      <div class="col-12">
-        <QuestProposalVoteInput
-          organiser="Sidd"
-          :names="['Ben', 'sam']"
-          :disagreements="2"
-          vote=""
-          waitingText="Waiting for Ben and Sam."
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'QuestOutcomeVoteInput'">
-      <div class="col-12">
-        <QuestOutcomeVoteInput
-          :isEvil="true"
-          vote=""
-          :sabotagesToFail="1"
-          :names="['Ben', 'Sam', 'Don', 'hi']"
-          waitingText="Waiting for Ben and Sam."
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'Outcome'">
-      <div class="col-12">
-        <Outcome
-          winner="GOOD"
-          outcome="The Assassin was not able to identify Merlin. Good has taken the win!"
-          chosenName="Sam"
-          :players="players"
-          :isOwner="true"
-          :isPlayerReady="false"
-          waitingText="Waiting for Ben and Sam."
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'Board'">
-      <div class="col-12">
-        <Board :game="game" :players="players" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'VoteHistory'">
-      <div class="col-12">
-        <VoteHistory :proposals="proposals" :players="players" open />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'RoleCard'">
-      <div class="col-12">
-        <RoleCard
-          :team="roles[selectRole].team"
-          :role="roles[selectRole].role"
-          :metadata="roles[selectRole].metadata"
-          :settings="roles[selectRole].settings"
-          :players="players"
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'RolePeek'">
-      <div class="col-12">
-        <RolePeek
-          :team="roles[selectRole].team"
-          :role="roles[selectRole].role"
-          :metadata="roles[selectRole].metadata"
-          :settings="roles[selectRole].settings"
-          :players="players"
-        />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'ActionBar'">
-      <div class="col-12">
-        <ActionBar label="Continue" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'ConfirmButton'">
-      <div class="col-12">
-        <ConfirmButton label="Do it" confirmLabel="Really?" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'AbsentPlayers'">
-      <div class="col-12">
-        <AbsentPlayers :players="players.slice(0, 2)" playerId="333" :requests="[{ id: '1', playerId: '222', approvedIds: ['444'], needed: 3 }]" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'SeatChooser'">
-      <div class="col-12">
-        <SeatChooser :players="players.slice(0, 2)" refusal="denied" />
-      </div>
-    </div>
-    <div class="row" v-if="selectComponent == 'Game'">
-      <Game
-        :game="game"
-        :players="players"
-        :playerId="player.id"
-        :team="player.team"
-        :role="player.role"
-        :metadata="player.team == 'EVIL' ? ['333'] : []"
-        :isOwner="player.id == '111'"
-        vote=""
-        :isPlayerReady="false"
-      />
-    </div>
-    <div class="row" v-if="selectComponent == 'Title'">
-      <Title />
-    </div>
-    <div class="row" v-if="selectComponent == 'GameOption'">
-      <div class="col-12 col-lg-6 offset-lg-3">
-        <GameOption
-          name="The Resistance: Avalon"
-          description="Avalon pits the forces of Good and Evil in a battle to control the future of civilization."
-          :minPlayers="5"
-          :maxPlayers="10"
-          :teams="2"
-        />
-      </div>
-    </div>
+  <div class="mx-auto flex max-w-md flex-wrap gap-2 p-3">
+    <select v-model="selectComponent" :class="select" aria-label="Component">
+      <option v-for="(sample, name) in samples" :value="name" :key="name">{{name}}</option>
+    </select>
+    <select v-if="selectComponent == 'Game'" v-model="selectScene" :class="select" aria-label="Stage">
+      <option v-for="(scene, name) in scenes" :value="name" :key="name">{{name}}</option>
+    </select>
+    <select v-if="['RoleReveal', 'RoleCard', 'RolePeek'].includes(selectComponent)" v-model="selectRole" :class="select" aria-label="Role">
+      <option v-for="(role, name) in roles" :value="name" :key="name">{{name}}</option>
+    </select>
+  </div>
+  <div data-sample>
+    <component :is="components[selectComponent]" v-if="sample.wholeScreen" :key="selectComponent" v-bind="sample.props">{{sample.text}}</component>
+    <GameScreen v-else :key="'framed ' + selectComponent">
+      <component :is="components[selectComponent]" v-bind="sample.props">{{sample.text}}</component>
+    </GameScreen>
   </div>
 </template>
 
 <script>
-import Waiting from "@/components/common/Waiting.vue";
-import TextInput from "@/components/common/TextInput.vue";
-import RoomClosed from "@/components/common/RoomClosed.vue";
-import ReadyButton from "@/components/common/ReadyButton.vue";
-import PlayerSelection from "@/components/common/PlayerSelection.vue";
-import PlayerReadyBar from "@/components/common/PlayerReadyBar.vue";
-import Lobby from "@/components/common/Lobby.vue";
-import RoleReveal from "@/components/avalon/RoleReveal.vue";
-import QuestResultReveal from "@/components/avalon/QuestResultReveal.vue";
-import QuestProposalVoteResult from "@/components/avalon/QuestProposalVoteResult.vue";
-import QuestProposalVoteInput from "@/components/avalon/QuestProposalVoteInput.vue";
-import QuestOutcomeVoteInput from "@/components/avalon/QuestOutcomeVoteInput.vue";
-import Outcome from "@/components/avalon/Outcome.vue";
-import Board from "@/components/avalon/Board.vue";
-import VoteHistory from "@/components/avalon/VoteHistory.vue";
-import RoleCard from "@/components/avalon/RoleCard.vue";
-import RolePeek from "@/components/avalon/RolePeek.vue";
-import ActionBar from "@/components/common/ActionBar.vue";
-import ConfirmButton from "@/components/common/ConfirmButton.vue";
-import SeatChooser from "@/components/common/SeatChooser.vue";
-import AbsentPlayers from "@/components/common/AbsentPlayers.vue";
-import Game from "@/components/avalon/Game.vue";
-import Title from "@/components/index/Title.vue";
-import GameOption from "@/components/index/GameOption.vue";
+import GameScreen from "@/components/ui/GameScreen.vue";
+
+const files = import.meta.glob("../components/**/*.vue", { eager: true, import: "default" });
+const components = Object.fromEntries(
+  Object.entries(files).map(([path, component]) => [path.split("/").pop().replace(".vue", ""), component])
+);
 
 // Every stage of a game, and whose screen is shown.
 const scenes = {
@@ -278,89 +67,156 @@ const roles = {
   "Oberon": evil("OBERON", [], { oberonEnabled })
 };
 
+const players = [
+  { id: "111", name: "Ben", ready: true, vote: "APPROVE", team: "GOOD", role: "MERLIN" },
+  { id: "222", name: "Sam", ready: false, vote: "APPROVE", team: "GOOD", role: "GUARD" },
+  { id: "333", name: "Adam", ready: true, vote: "REJECT", team: "EVIL", role: "ASSASSIN" },
+  { id: "444", name: "Rodney", ready: false, vote: "APPROVE", team: "GOOD", role: "GUARD", absent: true }
+];
+
+const questLogs = [
+  { id: 1, requiredPlayers: 2, sabotagesToFail: 1, sabotages: 0, organiserId: "222", playerIds: ["111", "222"], result: "SUCCEED" },
+  { id: 2, requiredPlayers: 3, sabotagesToFail: 1, sabotages: 1, organiserId: "444", playerIds: ["111", "333", "444"], result: "FAIL" },
+  { id: 3, requiredPlayers: 2, sabotagesToFail: 1, sabotages: 0, organiserId: "111", playerIds: [], result: "" },
+  { id: 4, requiredPlayers: 4, sabotagesToFail: 2, sabotages: 0, organiserId: "", playerIds: [], result: "" },
+  { id: 5, requiredPlayers: 4, sabotagesToFail: 1, sabotages: 0, organiserId: "", playerIds: [], result: "" }
+];
+
+const proposals = [
+  { questId: 1, leaderId: "222", playerIds: ["111", "222"], approvedIds: ["111", "222", "444"], rejectedIds: ["333"], accepted: true },
+  { questId: 2, leaderId: "333", playerIds: ["222", "333", "444"], approvedIds: ["333"], rejectedIds: ["111", "222", "444"], accepted: false }
+];
+
+const waitingText = "Waiting for Ben and Sam.";
+const room = {
+  ownerId: "111",
+  game: { settings: { percivalEnabled, morganaEnabled: false, oberonEnabled: false, questLogEnabled: true } }
+};
+
 export default {
   name: "Components",
-  components: {
-    Waiting,
-    TextInput,
-    RoomClosed,
-    ReadyButton,
-    PlayerSelection,
-    PlayerReadyBar,
-    Lobby,
-    RoleReveal,
-    QuestResultReveal,
-    QuestProposalVoteResult,
-    QuestProposalVoteInput,
-    QuestOutcomeVoteInput,
-    Outcome,
-    Board,
-    VoteHistory,
-    RoleCard,
-    RolePeek,
-    ActionBar,
-    ConfirmButton,
-    AbsentPlayers,
-    SeatChooser,
-    Game,
-    Title,
-    GameOption
-  },
+  components: { GameScreen },
   data() {
     return {
-      players: [
-        { id: "111", name: "Ben", ready: true, vote: "APPROVE", team: "GOOD", role: "MERLIN" },
-        { id: "222", name: "Sam", ready: false, vote: "APPROVE", team: "GOOD", role: "GUARD" },
-        { id: "333", name: "Adam", ready: true, vote: "REJECT", team: "EVIL", role: "ASSASSIN" },
-        { id: "444", name: "Rodney", ready: false, vote: "APPROVE", team: "GOOD", role: "GUARD" }
-      ],
-      selectComponent: "Waiting",
-      components: [
-        "Waiting",
-        "TextInput",
-        "RoomClosed",
-        "ReadyButton",
-        "PlayerSelection",
-        "PlayerReadyBar",
-        "Lobby",
-        "RoleReveal",
-        "QuestResultReveal",
-        "QuestProposalVoteResult",
-        "QuestProposalVoteInput",
-        "QuestOutcomeVoteInput",
-        "Outcome",
-        "Board",
-        "VoteHistory",
-        "RoleCard",
-        "RolePeek",
-        "ActionBar",
-        "ConfirmButton",
-        "AbsentPlayers",
-        "SeatChooser",
-        "Game",
-        "Title",
-        "GameOption"
-      ],
+      select: "min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2",
       roles,
-      selectRole: Object.keys(roles)[0],
       scenes,
-      selectScene: Object.keys(scenes)[0],
-      questLogs: [
-        { id: 1, requiredPlayers: 2, sabotagesToFail: 1, sabotages: 0, organiserId: "222", playerIds: ["111", "222"], result: "SUCCEED" },
-        { id: 2, requiredPlayers: 3, sabotagesToFail: 1, sabotages: 1, organiserId: "444", playerIds: ["111", "333", "444"], result: "FAIL" },
-        { id: 3, requiredPlayers: 2, sabotagesToFail: 1, sabotages: 0, organiserId: "111", playerIds: [], result: "" },
-        { id: 4, requiredPlayers: 4, sabotagesToFail: 2, sabotages: 0, organiserId: "", playerIds: [], result: "" },
-        { id: 5, requiredPlayers: 4, sabotagesToFail: 1, sabotages: 0, organiserId: "", playerIds: [], result: "" }
-      ],
-      proposals: [
-        { questId: 1, leaderId: "222", playerIds: ["111", "222"], approvedIds: ["111", "222", "444"], rejectedIds: ["333"], accepted: true },
-        { questId: 2, leaderId: "333", playerIds: ["222", "333", "444"], approvedIds: ["333"], rejectedIds: ["111", "222", "444"], accepted: false }
-      ]
+      selectComponent: "Game",
+      selectRole: Object.keys(roles)[0],
+      selectScene: Object.keys(scenes)[0]
     };
   },
+  created() {
+    this.components = components; // not reactive
+  },
   computed: {
+    sample() {
+      return this.samples[this.selectComponent];
+    },
     player() {
-      return this.players.find(p => p.id == scenes[this.selectScene].playerId);
+      return players.find(p => p.id == scenes[this.selectScene].playerId);
+    },
+    // What each component is shown with. wholeScreen: it brings its own frame.
+    samples() {
+      const role = { ...roles[this.selectRole], players };
+      return {
+        Game: {
+          wholeScreen: true,
+          props: {
+            game: this.game,
+            players,
+            playerId: this.player.id,
+            team: this.player.team,
+            role: this.player.role,
+            metadata: this.player.team == "EVIL" ? ["333"] : [],
+            isOwner: this.player.id == "111",
+            vote: "",
+            isPlayerReady: false
+          }
+        },
+        Lobby: { wholeScreen: true, props: { players, room, playerId: "111", minPlayers: 5, isPlayerReady: true } },
+        RoleReveal: { wholeScreen: true, props: { ...role, isPlayerReady: false } },
+        RoleCard: { props: role },
+        RolePeek: { props: role },
+        PlayerSelection: {
+          props: {
+            title: "Choose a team",
+            body: ["player selection", "here is another line"],
+            players,
+            requiredPlayers: 2,
+            proposedPlayerIds: ["111"],
+            buttonText: "Propose team",
+            onPlayerSelected: () => {},
+            onPlayerDeselected: () => {}
+          }
+        },
+        QuestProposalVoteInput: {
+          props: { organiser: "Ben", leaderId: "111", team: players.slice(0, 2), disagreements: 2, vote: "", waitingText }
+        },
+        QuestProposalVoteResult: {
+          props: { names: ["Ben", "Sam"], players, proposalAccepted: true, canContinue: true, waitingText }
+        },
+        QuestOutcomeVoteInput: { props: { isEvil: true, vote: "", sabotagesToFail: 1, team: players, waitingText } },
+        QuestResultReveal: {
+          props: {
+            playerIsOrganiser: true,
+            organiserName: "Ben",
+            results: [
+              { choice: "SABOTAGE", revealed: true },
+              { choice: "SUCCEED", revealed: true },
+              { choice: "", revealed: false },
+              { choice: "", revealed: false }
+            ],
+            questResult: "",
+            sabotagesToFail: 2,
+            waitingText
+          }
+        },
+        Outcome: {
+          props: {
+            winner: "GOOD",
+            outcome: "The Assassin was not able to identify Merlin. Good has taken the win!",
+            chosenName: "Sam",
+            players,
+            isOwner: true,
+            isPlayerReady: false,
+            waitingText
+          }
+        },
+        VoteHistory: { props: { proposals, players } },
+        Waiting: { props: { title: "Waiting", lines: ["waiting", "here is another line"], players, leaderId: "111", waitingText } },
+        AbsentPlayers: {
+          props: { players: players.slice(0, 2), playerId: "333", requests: [{ id: "1", playerId: "222", approvedIds: ["444"], needed: 3 }] }
+        },
+        SeatChooser: { props: { players: players.slice(0, 2), refusal: "denied" } },
+        RoomClosed: {},
+        PlayerGrid: { props: { players, leaderId: "222", showReady: true } },
+        TextInput: { props: { buttonText: "Enter", placeholder: "Name" } },
+        ActionBar: { props: { label: "Continue" } },
+        ConfirmButton: { props: { label: "Do it", confirmLabel: "Really?" } },
+        CopyLinkButton: { props: { label: "Copy link" } },
+        ReadyButton: { props: { isPlayerReady: true } },
+        Title: {},
+        GameOption: {
+          props: {
+            name: "The Resistance: Avalon",
+            description: "Avalon pits the forces of Good and Evil in a battle to control the future of civilization.",
+            minPlayers: 5,
+            maxPlayers: 10,
+            teams: 2
+          }
+        },
+        AppButton: { text: "A button" },
+        AppCard: { props: { title: "A card" }, text: "With some text." },
+        BottomSheet: { props: { title: "A sheet", open: true }, text: "With some text." },
+        ChoiceCard: { props: { icon: "shield", label: "Approve", selected: true } },
+        GameIcon: { props: { name: "crown" } },
+        GameScreen: { wholeScreen: true, text: "One step of the game." },
+        HoldRole: { props: { large: true }, text: "Only visible while held." },
+        PlayerToken: { props: { name: "Ben", leader: true, acted: true } },
+        QuestTrack: { props: { quests: questLogs, currentId: 3, disagreements: 2, leaders: ["Ben", "Sam"] } },
+        StepHeading: { props: { title: "A step", lines: ["What it is about."] } }
+      };
     },
     game() {
       const { state, result = "" } = scenes[this.selectScene];
@@ -368,8 +224,8 @@ export default {
         state,
         result,
         settings: { questLogEnabled: true },
-        questLogs: this.questLogs,
-        proposals: this.proposals,
+        questLogs: questLogs,
+        proposals: proposals,
         waitingFor: ["222", "444"],
         currentQuest: {
           id: 3,
