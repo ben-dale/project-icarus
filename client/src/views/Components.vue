@@ -9,6 +9,9 @@
     <select v-if="['RoleReveal', 'RoleCard', 'RolePeek'].includes(selectComponent)" v-model="selectRole" :class="select" aria-label="Role">
       <option v-for="(role, name) in roles" :value="name" :key="name">{{name}}</option>
     </select>
+    <select v-model="selectType" :class="select" aria-label="Game">
+      <option v-for="(game, type) in GAMES" :value="type" :key="type">{{game.name}}</option>
+    </select>
   </div>
   <div data-sample>
     <component :is="components[selectComponent]" v-if="sample.wholeScreen" :key="selectComponent" v-bind="sample.props">{{sample.text}}</component>
@@ -19,7 +22,9 @@
 </template>
 
 <script>
+import { computed } from "vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
+import { GAMES } from "@/games";
 
 const files = import.meta.glob("../components/**/*.vue", { eager: true, import: "default" });
 const components = Object.fromEntries(
@@ -27,7 +32,7 @@ const components = Object.fromEntries(
 );
 
 // Every stage of a game, and whose screen is shown.
-const scenes = {
+const allScenes = {
   "Choosing a team (leader)": { state: "QUEST_PROPOSING", playerId: "111" },
   "Choosing a team (others)": { state: "QUEST_PROPOSING", playerId: "222" },
   "Voting on the team": { state: "QUEST_PROPOSAL", playerId: "111" },
@@ -50,7 +55,7 @@ const morganaEnabled = true;
 const oberonEnabled = true;
 const good = (role, metadata, settings = {}) => ({ team: "GOOD", role, metadata, settings });
 const evil = (role, metadata, settings = {}) => ({ team: "EVIL", role, metadata, settings });
-const roles = {
+const avalonRoles = {
   "Merlin": good("MERLIN", ["222", "333"]),
   "Merlin (with Percival)": good("MERLIN", ["222", "333"], { percivalEnabled }),
   "Merlin (with Percival, Morgana)": good("MERLIN", ["222", "333"], { percivalEnabled, morganaEnabled }),
@@ -67,7 +72,12 @@ const roles = {
   "Oberon": evil("OBERON", [], { oberonEnabled })
 };
 
-const players = [
+const resistanceRoles = {
+  "Resistance Member": good("RESISTANCE", []),
+  "Spy": evil("SPY", ["111", "222"])
+};
+
+const avalonPlayers = [
   { id: "111", name: "Ben", ready: true, vote: "APPROVE", team: "GOOD", role: "MERLIN" },
   { id: "222", name: "Sam", ready: false, vote: "APPROVE", team: "GOOD", role: "GUARD" },
   { id: "333", name: "Adam", ready: true, vote: "REJECT", team: "EVIL", role: "ASSASSIN" },
@@ -88,7 +98,7 @@ const proposals = [
 ];
 
 const waitingText = "Waiting for Ben and Sam.";
-const room = {
+const lobby = {
   id: "BKRTMZ",
   ownerId: "111",
   game: { settings: { percivalEnabled, morganaEnabled: false, oberonEnabled: false, questLogEnabled: true } }
@@ -97,15 +107,24 @@ const room = {
 export default {
   name: "Components",
   components: { GameScreen },
+  provide() {
+    return { words: computed(() => GAMES[this.selectType]) };
+  },
   data() {
     return {
       select: "min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2",
-      roles,
-      scenes,
+      GAMES,
+      selectType: "avalon",
       selectComponent: "Game",
-      selectRole: Object.keys(roles)[0],
-      selectScene: Object.keys(scenes)[0]
+      selectRole: Object.keys(avalonRoles)[0],
+      selectScene: Object.keys(allScenes)[0]
     };
+  },
+  watch: {
+    selectType() {
+      this.selectRole = Object.keys(this.roles)[0];
+      this.selectScene = Object.keys(this.scenes)[0];
+    }
   },
   created() {
     this.components = components; // not reactive
@@ -114,12 +133,28 @@ export default {
     sample() {
       return this.samples[this.selectComponent];
     },
+    isAvalon() {
+      return this.selectType == "avalon";
+    },
+    roles() {
+      return this.isAvalon ? avalonRoles : resistanceRoles;
+    },
+    scenes() {
+      return Object.fromEntries(Object.entries(allScenes).filter(([, scene]) => this.isAvalon || scene.state != "MERLIN_ID"));
+    },
+    players() {
+      return this.isAvalon
+        ? avalonPlayers
+        : avalonPlayers.map(p => ({ ...p, role: p.team == "GOOD" ? "RESISTANCE" : "SPY" }));
+    },
     player() {
-      return players.find(p => p.id == scenes[this.selectScene].playerId);
+      return this.players.find(p => p.id == this.scenes[this.selectScene].playerId);
     },
     // What each component is shown with. wholeScreen: it brings its own frame.
     samples() {
-      const role = { ...roles[this.selectRole], players };
+      const { players } = this;
+      const room = { ...lobby, game: { ...lobby.game, type: this.selectType } };
+      const role = { ...this.roles[this.selectRole], players };
       return {
         Game: {
           wholeScreen: true,
@@ -198,7 +233,7 @@ export default {
         ActionBar: { props: { label: "Continue" } },
         ConfirmButton: { props: { label: "Do it", confirmLabel: "Really?" } },
         ShareButton: { props: { text: "Join my game." } },
-        QrCode: { props: { text: "https://example.com/avalon/BKRTMZ" } },
+        QrCode: { props: { text: "https://example.com/game/BKRTMZ" } },
         ReadyButton: { props: { isPlayerReady: true } },
         Title: {},
         GameOption: {
@@ -223,8 +258,9 @@ export default {
       };
     },
     game() {
-      const { state, result = "" } = scenes[this.selectScene];
+      const { state, result = "" } = this.scenes[this.selectScene];
       return {
+        type: this.selectType,
         state,
         result,
         settings: { questLogEnabled: true },

@@ -14,7 +14,7 @@
       v-if="game.state == 'QUEST_PROPOSING' && !playerIsOrganiser"
       title="Choosing a team"
       :lines="[
-        `${currentOrganiser.name} leads Quest ${game.currentQuest.id} and is choosing ${game.currentQuest.requiredPlayers} players.`,
+        `${currentOrganiser.name} leads ${Quest} ${game.currentQuest.id} and is choosing ${game.currentQuest.requiredPlayers} players.`,
         'Say who you trust, and who you don\'t.'
       ]"
       :players="players"
@@ -25,7 +25,7 @@
       v-if="game.state == 'QUEST_PROPOSING' && playerIsOrganiser"
       title="Choose a team"
       :body="[
-        `You lead Quest ${game.currentQuest.id}. Talk it over, then select ${game.currentQuest.requiredPlayers} players.`,
+        `You lead ${Quest} ${game.currentQuest.id}. Talk it over, then select ${game.currentQuest.requiredPlayers} players.`,
         'Everyone votes on your team. If it is rejected, the next player leads.'
       ]"
       :players="players"
@@ -58,7 +58,7 @@
     />
     <Waiting
       v-if="game.state == 'QUEST_STARTED' && !game.currentQuest.proposedPlayerIds.includes(playerId)"
-      title="On the quest"
+      :title="`On the ${words.quest}`"
       :lines="[`The team is choosing in secret. ${currentOrganiser.name} then reveals the votes one by one.`]"
       :players="proposedTeam"
       showReady
@@ -151,6 +151,7 @@ import PlayerSelection from "@/components/common/PlayerSelection.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import QuestTrack from "@/components/ui/QuestTrack.vue";
 import { joinNames, namesOf } from "@/names";
+import { capitalized, injectWords } from "@/games";
 
 // The default slot is for notices below the top strip.
 export default {
@@ -166,6 +167,7 @@ export default {
     "unselect-merlin-for-id"
   ],
   name: "Game",
+  inject: injectWords,
   components: {
     GameScreen,
     QuestTrack,
@@ -198,6 +200,9 @@ export default {
     }
   },
   computed: {
+    Quest: function() {
+      return capitalized(this.words.quest);
+    },
     playerIsOrganiser: function() {
       return this.playerId == this.game.currentQuest.organiserId;
     },
@@ -217,19 +222,22 @@ export default {
     },
     // Only if the game got as far as the Assassin's guess.
     assassinsChoice: function() {
-      return this.goodCompletedQuests ? this.proposedQuestMemberNames[0] : undefined;
+      return this.goodCompletedQuests && this.game.type != "resistance" ? this.proposedQuestMemberNames[0] : undefined;
     },
     outcome: function() {
       if (this.game.result == "GOOD") {
-        return "The Assassin was not able to identify Merlin. Good has taken the win!";
+        const reason = this.game.type == "resistance"
+          ? "Three missions have succeeded."
+          : "The Assassin was not able to identify Merlin.";
+        return `${reason} ${this.words.goodWon}`;
       }
-      let reason = "Three quests have failed.";
+      let reason = `Three ${this.words.quest}s have failed.`;
       if (this.goodCompletedQuests) {
         reason = "The Assassin identified Merlin.";
       } else if (this.game.currentQuest.disagreements >= 5) {
         reason = "Five teams in a row were rejected.";
       }
-      return `${reason} Evil has taken the win!`;
+      return `${reason} ${this.words.evilWon}`;
     },
     proposedTeam: function() {
       return this.game.currentQuest.proposedPlayerIds.map(this.getPlayerById).filter(p => p);

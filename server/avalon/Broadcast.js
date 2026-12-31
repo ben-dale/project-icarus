@@ -60,6 +60,7 @@ function publicRoom(room, { withAssassinsChoice = false, waitingFor = [], seatRe
     disconnectedPlayerIds: room.disconnectedPlayerIds,
     seatRequests,
     game: {
+      type: room.game.type,
       closed: room.game.closed,
       screen: room.game.screen,
       state: room.game.state,

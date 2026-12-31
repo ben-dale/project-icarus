@@ -19,7 +19,7 @@ const { socket } = vi.hoisted(() => {
 })
 vi.mock('@/socket', () => ({ socket }))
 
-import AvalonGame from '@/views/AvalonGame.vue'
+import GameRoom from '@/views/GameRoom.vue'
 import Home from '@/views/Home.vue'
 
 enableAutoUnmount(afterEach)
@@ -61,7 +61,7 @@ async function receive(event, data) {
 }
 
 async function open() {
-  const wrapper = mount(AvalonGame, { props: { roomId: 'r1' } })
+  const wrapper = mount(GameRoom, { props: { roomId: 'r1' } })
   await receive('connect')
   return wrapper
 }
@@ -96,10 +96,10 @@ test('home page connects only when a lobby is created', async () => {
 
   await button(wrapper, 'Create lobby').trigger('click')
   expect(socket.connect).toHaveBeenCalled()
-  expect(socket.emit).toHaveBeenCalledWith('init-avalon')
+  expect(socket.emit).toHaveBeenCalledWith('create-room', { type: 'resistance' }) // the easiest game first
 
-  await receive('avalon-created', 'abc')
-  expect(replace).toHaveBeenCalledWith({ name: 'AvalonGame', params: { roomId: 'abc' } })
+  await receive('room-created', 'abc')
+  expect(replace).toHaveBeenCalledWith({ name: 'GameRoom', params: { roomId: 'abc' } })
 
   await receive('create-failed')
   expect(wrapper.text()).toContain('Too many games')
@@ -116,7 +116,7 @@ test('home page opens a game by its code', async () => {
   expect(push).not.toHaveBeenCalled()
   await wrapper.find('input').setValue(' bkrtm')
   await wrapper.find('input').trigger('keydown', { key: 'Enter' })
-  expect(push).toHaveBeenCalledWith({ name: 'AvalonGame', params: { roomId: 'BKRTM' } })
+  expect(push).toHaveBeenCalledWith({ name: 'GameRoom', params: { roomId: 'BKRTM' } })
 })
 
 test('home page shows the credits on request', async () => {
@@ -623,4 +623,80 @@ test('leaving the page closes the connection', async () => {
   wrapper.unmount()
   expect(socket.disconnect).toHaveBeenCalled()
   expect(socket.listeners).toStrictEqual({})
+})
+
+const LOYAL = { me: { role: 'RESISTANCE', team: 'GOOD' } }
+const SPY = { me: { role: 'SPY', team: 'EVIL', metadata: ['3', '4'] } }
+const revealed = Object.fromEntries(NAMES.map((_, i) => [i, i < 3 ? { role: 'RESISTANCE', team: 'GOOD' } : { role: 'SPY', team: 'EVIL' }]))
+const AVALON_WORDS = /\b(quests?|good|evil|merlin|assassin|arthur|mordred|avalon)\b/i
+
+test('The Resistance never uses a word of Avalon', async () => {
+  const proposal = { questId: 1, leaderId: '4', playerIds: ['0', '4'], approvedIds: ['4'], rejectedIds: ['0'], accepted: false }
+  const quest = (more) => ({ id: 4, sabotagesToFail: 2, proposedPlayerIds: ['0', '3'], ...more })
+  const games = [
+    { screen: 'ROLE_REVEAL' },
+    ...['QUEST_PROPOSING', 'QUEST_PROPOSAL', 'QUEST_PROPOSAL_RESULT', 'QUEST_STARTED'].map(state => ({ state, currentQuest: quest() })),
+    { state: 'QUEST_PROPOSAL', currentQuest: quest({ disagreements: 4 }) },
+    ...['SUCCEED', 'FAIL'].map(result => ({ state: 'QUEST_RESULT_REVEAL', currentQuest: quest({ result, votes: [{ choice: 'SABOTAGE', revealed: true }] }) })),
+    ...['GOOD', 'EVIL'].map(result => ({ state: 'GAME_OVER', result }))
+  ]
+  for (const [index, side] of [[0, LOYAL], [1, LOYAL], [3, SPY]]) {
+    for (const game of games) {
+      const room = makeRoom({ type: 'resistance', proposals: [proposal], ...game }, { disconnectedPlayerIds: ['2'] })
+      const wrapper = await openAs(index, room, { ...side, players: game.state == 'GAME_OVER' ? revealed : {} })
+      const hold = button(wrapper, 'Hold')
+      if (hold) {
+        await hold.trigger('pointerdown')
+        expect(wrapper.text()).toContain(index < 3 ? 'You are a Resistance Member' : 'You are a Spy')
+        expect(wrapper.findAll('.sim-team-mate').length).toBe(index < 3 ? 0 : 2)
+      }
+      if (index == 0 && game.state == 'QUEST_STARTED') {
+        await button(wrapper, 'Sabotage').trigger('click')
+        expect(wrapper.text()).toContain('The Resistance can only choose Succeed')
+      }
+      expect(wrapper.text()).not.toMatch(AVALON_WORDS)
+    }
+  }
+})
+
+test('The Resistance: a mission looks the same for both sides', async () => {
+  const room = makeRoom({ type: 'resistance', state: 'QUEST_STARTED', currentQuest: { proposedPlayerIds: ['0', '3'] } }, { ownerId: '1' })
+  const loyal = await openAs(0, room, LOYAL)
+  const spy = await openAs(3, room, SPY)
+  expect(loyal.text()).toContain('You are on the mission')
+  expect(loyal.html()).toBe(spy.html())
+})
+
+test('The Resistance says who won and why, without an Assassin', async () => {
+  const over = (result, results, currentQuest) => finished(results, { type: 'resistance', result, currentQuest: { proposedPlayerIds: ['1'], ...currentQuest } })
+  let wrapper = await openAs(0, over('GOOD', ['SUCCEED', 'SUCCEED', 'SUCCEED']), { players: revealed })
+  expect(wrapper.find('h1').text()).toBe('Three missions have succeeded. The Resistance has won!')
+  expect(wrapper.text()).toMatch(/Eve\s*Spy/)
+  wrapper = await openAs(0, over('EVIL', ['FAIL', 'FAIL', 'FAIL']), { players: revealed })
+  expect(wrapper.find('h1').text()).toBe('Three missions have failed. The Spies have won!')
+  wrapper = await openAs(0, over('EVIL', [], { disagreements: 5 }), { players: revealed })
+  expect(wrapper.find('h1').text()).toBe('Five teams in a row were rejected. The Spies have won!')
+})
+
+test('lobby: the owner switches between the games', async () => {
+  const lobby = (type) => makeRoom({ closed: false, screen: 'LOBBY', type })
+  const wrapper = await openAs(0, lobby('resistance'))
+  expect(wrapper.find('h1').text()).toBe('The Resistance')
+  expect(button(wrapper, 'Morgana')).toBeUndefined()
+  expect(button(wrapper, 'Vote history')).toBeDefined()
+  await button(wrapper, 'Avalon').trigger('click')
+  expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { type: 'avalon' } })
+  await receive('room-updated', lobby('avalon'))
+  expect(wrapper.find('h1').text()).toBe('Avalon')
+  expect(button(wrapper, 'Morgana')).toBeDefined()
+
+  const other = await openAs(1, lobby('resistance'))
+  expect(button(other, 'Avalon')).toBeUndefined()
+  expect(other.text()).not.toMatch(AVALON_WORDS)
+})
+
+test('old links lead to the same game', async () => {
+  const { default: router } = await import('@/router')
+  await router.push('/avalon/3f0a9c1e')
+  expect(router.currentRoute.value).toMatchObject({ name: 'GameRoom', path: '/game/3f0a9c1e', params: { roomId: '3f0a9c1e' } })
 })

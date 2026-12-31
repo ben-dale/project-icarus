@@ -9,12 +9,12 @@ class AvalonRoom extends Room {
     this.maxPlayers = 10;
   }
   
-  init(id) {
+  init(id, type) {
     this.id = id;
     this.ownerId = '';
     this.playerIds = [];
     this.disconnectedPlayerIds = [];
-    this.game = new Avalon().init();
+    this.game = new Avalon().init(type);
     return this;
   }
 

@@ -6,7 +6,9 @@ export const ROLE_NAMES = {
   ASSASSIN: "the Assassin",
   MORGANA: "Morgana",
   OBERON: "Oberon",
-  MINION: "a Minion of Mordred"
+  MINION: "a Minion of Mordred",
+  RESISTANCE: "a Resistance Member",
+  SPY: "a Spy"
 };
 
 const GOOD_GOAL = "Good wins with three successful quests, unless the Assassin then identifies Merlin.";
@@ -16,6 +18,17 @@ const EVIL_GOAL = "Evil wins if three quests fail, if five teams in a row are re
 export function roleLines(role, settings) {
   const { percivalEnabled, morganaEnabled, oberonEnabled } = settings;
   switch (role) {
+    case "RESISTANCE":
+      return [
+        "The Resistance wins with three successful missions.",
+        "You do not know who the Spies are. Listen, ask questions and work out who to trust."
+      ];
+    case "SPY":
+      return [
+        "The Spies win if three missions fail, or if five teams in a row are rejected.",
+        "The Spies below know each other. Pretend to be loyal.",
+        "You can let a mission succeed, so that nobody suspects you."
+      ];
     case "MERLIN":
       return [
         GOOD_GOAL,

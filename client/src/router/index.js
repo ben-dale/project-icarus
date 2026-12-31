@@ -9,10 +9,14 @@ const routes = [
     component: Home
   },
   {
-    path: '/avalon/:roomId',
-    name: 'AvalonGame',
-    component: () => import('../views/AvalonGame.vue'),
+    path: '/game/:roomId',
+    name: 'GameRoom',
+    component: () => import('../views/GameRoom.vue'),
     props: true
+  },
+  {
+    path: '/avalon/:roomId', // links from before there were several games
+    redirect: to => ({ name: 'GameRoom', params: to.params })
   },
   {
     path: '/donate',

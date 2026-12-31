@@ -36,6 +36,21 @@ test.each(['Game', 'RoleReveal', 'RoleCard'])('shows every variant of %s', async
   expect(console.warn).not.toHaveBeenCalled()
 })
 
+test('shows every stage and role of The Resistance', async () => {
+  const wrapper = mount(Components)
+  await wrapper.find('select[aria-label=Game]').setValue('resistance')
+  for (const [name, picker, count] of [['Game', 'Stage', 11], ['RoleCard', 'Role', 2]]) {
+    await wrapper.find('select').setValue(name)
+    const options = wrapper.findAll(`select[aria-label=${picker}] option`)
+    expect(options.length).toBe(count)
+    for (const option of options) {
+      await wrapper.find(`select[aria-label=${picker}]`).setValue(option.element.value)
+      expect(wrapper.find('[data-sample]').text()).not.toMatch(/\b(quests?|Merlin|Evil)\b/i)
+    }
+  }
+  expect(console.warn).not.toHaveBeenCalled()
+})
+
 test.each([true, false])('a sheet opens and closes, dialog support: %s', async (supported) => {
   const proto = HTMLDialogElement.prototype
   const { showModal, close } = proto

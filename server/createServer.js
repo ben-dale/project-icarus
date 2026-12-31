@@ -47,7 +47,7 @@ function createServer({ dbPath, ...limits } = {}) {
   app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use('/assets', (req, res) => res.sendStatus(404));
   app.use(express.static(PUBLIC_DIR));
-  // Any other address is a page of the client, such as /avalon/1a2b3c4d.
+  // Any other address is a page of the client, such as /game/BKRTMZ.
   app.get('/{*page}', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
   const server = http.createServer(app);

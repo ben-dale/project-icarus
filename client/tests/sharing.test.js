@@ -63,7 +63,7 @@ test('shows the link when it cannot be copied either', async () => {
 })
 
 test('the QR code holds the link and has a border', () => {
-  const text = 'https://project-icarus.fly.dev/avalon/BKRTMZ'
+  const text = 'https://project-icarus.fly.dev/game/BKRTMZ'
   const wrapper = mount(QrCode, { props: { text } })
   const size = Number(wrapper.attributes('viewBox').split(' ')[2])
   const drawn = [...wrapper.find('path').attributes('d').matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => [Number(x), Number(y)])
@@ -76,7 +76,7 @@ test('the QR code holds the link and has a border', () => {
 test('links have a preview, with a picture that exists', () => {
   const page = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html')
   const meta = name => page.querySelector(`meta[property="og:${name}"]`).content
-  expect(meta('title')).toContain('Avalon')
+  expect(meta('title')).toContain('The Resistance and Avalon')
   expect(meta('description')).toContain('5 to 10 players')
   const image = new URL(meta('image'))
   expect(image.protocol).toBe('https:')

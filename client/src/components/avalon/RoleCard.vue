@@ -2,8 +2,8 @@
   <!-- The same colours for every role, so that a glance from the side gives nothing away. -->
   <AppCard :title="'You are ' + roleName">
     <p class="mb-3 flex items-center justify-center gap-2 text-sm text-muted">
-      <GameIcon :name="team == 'GOOD' ? 'chalice' : 'dagger'" class="size-4!" />
-      You play for {{team == 'GOOD' ? 'Good' : 'Evil'}}
+      <GameIcon :name="team == 'GOOD' ? words.goodIcon : 'dagger'" class="size-4!" />
+      You play for {{team == 'GOOD' ? words.forGood : words.forEvil}}
     </p>
     <p v-for="(line, index) in lines" :key="index" class="mb-2 text-sm">{{line}}</p>
     <template v-if="knownPlayersTitle">
@@ -24,9 +24,11 @@ import AppCard from "@/components/ui/AppCard.vue";
 import GameIcon from "@/components/ui/GameIcon.vue";
 import { ROLE_NAMES, roleLines } from "@/roles";
 import { namesOf } from "@/names";
+import { injectWords } from "@/games";
 
 export default {
   name: "RoleCard",
+  inject: injectWords,
   components: { AppCard, GameIcon },
   props: {
     team: String,
@@ -50,11 +52,12 @@ export default {
       switch (this.role) {
         case "GUARD":
         case "OBERON":
+        case "RESISTANCE":
           return "";
         case "PERCIVAL":
           return this.settings.morganaEnabled ? "Merlin or Morgana" : "Merlin";
         default:
-          return "Evil Team";
+          return this.words.evilTeam;
       }
     }
   }

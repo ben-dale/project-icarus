@@ -1,6 +1,6 @@
 const QuestResultReveal = require('./QuestResultRevealState');
 const Avalon = require('../models/Avalon');
-const AvalonPlayer = require('../models/AvalonPlayer');
+const Player = require('../../common/models/Player');
 const AllPlayers = require('../../common/models/AllPlayers');
 const MockStore = require('../../mocks/MockStore');
 
@@ -11,11 +11,11 @@ test('start', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withReady(true).withSucceedQuest(true)
+    new Player().init('1', 'player1', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('4', 'player4', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('5', 'player5', roomId).withReady(true).withSucceedQuest(true)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -34,11 +34,11 @@ test('start', () => {
   ])
 
   expect(store.playerCount()).toBe(5);
-  expect(new AvalonPlayer().load(store, '1')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '2')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '3')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '4')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '5')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '1')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '2')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '3')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '4')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '5')).toMatchObject({ ready: false, vote: '' });
 });
 
 test('start with two sabotage votes', () => {
@@ -48,11 +48,11 @@ test('start with two sabotage votes', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withTeam('EVIL').withSucceedQuest(false),
-    new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withTeam('EVIL').withSucceedQuest(false),
-    new AvalonPlayer().init('3', 'player3', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withReady(true).withSucceedQuest(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withReady(true).withSucceedQuest(true)
+    new Player().init('1', 'player1', roomId).withReady(true).withTeam('EVIL').withSucceedQuest(false),
+    new Player().init('2', 'player2', roomId).withReady(true).withTeam('EVIL').withSucceedQuest(false),
+    new Player().init('3', 'player3', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('4', 'player4', roomId).withReady(true).withSucceedQuest(true),
+    new Player().init('5', 'player5', roomId).withReady(true).withSucceedQuest(true)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -66,9 +66,9 @@ test('start with two sabotage votes', () => {
   expect(avalon.currentQuest.votes.filter(v => v.choice == 'SUCCEED').length).toBe(3);
 
   expect(store.playerCount()).toBe(5);
-  expect(new AvalonPlayer().load(store, '1')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '2')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '3')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '4')).toMatchObject({ ready: false, vote: '' });
-  expect(new AvalonPlayer().load(store, '5')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '1')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '2')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '3')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '4')).toMatchObject({ ready: false, vote: '' });
+  expect(new Player().load(store, '5')).toMatchObject({ ready: false, vote: '' });
 });

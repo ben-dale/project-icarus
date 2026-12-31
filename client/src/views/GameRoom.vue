@@ -17,6 +17,7 @@
       @morgana-enabled="morganaEnabled"
       @quest-log-enabled="questLogEnabled"
       @player-removed="removePlayer"
+      @game-changed="changeGame"
       @player-ready="readyUp"
       @player-not-ready="notReady"
     />
@@ -105,6 +106,7 @@
 </template>
 
 <script>
+import { computed } from "vue";
 import AbsentPlayers from "@/components/common/AbsentPlayers.vue";
 import SeatChooser from "@/components/common/SeatChooser.vue";
 import RoomClosed from "@/components/common/RoomClosed.vue";
@@ -117,12 +119,16 @@ import StepHeading from "@/components/ui/StepHeading.vue";
 import { keepScreenOn, vibrate } from "@/phone";
 import { socket } from "@/socket";
 import { loadSeat, saveSeat } from "@/seat";
+import { gameOf } from "@/games";
 
 export default {
-  name: "AvalonGame",
+  name: "GameRoom",
   components: { AbsentPlayers, SeatChooser, TextInput, Lobby, RoleReveal, Game, GameScreen, RoomClosed, StepHeading },
   props: {
     roomId: String
+  },
+  provide() {
+    return { words: computed(() => gameOf(this.room?.game.type)) };
   },
   data() {
     return {
@@ -283,6 +289,9 @@ export default {
     },
     removePlayer(playerId) {
       this.send("player-removed", { playerId });
+    },
+    changeGame(type) {
+      this.send("room-updated", { game: { type } });
     },
     updateSettings(settings) {
       this.send("room-updated", { game: { settings } });

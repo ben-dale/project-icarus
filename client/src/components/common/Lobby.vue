@@ -2,7 +2,7 @@
   <GameScreen>
     <section class="flex flex-1 flex-col gap-4">
       <StepHeading
-        title="Lobby"
+        :title="words.name"
         :lines="lines"
       />
       <AppCard class="text-center">
@@ -10,7 +10,7 @@
         <p class="mb-3 text-4xl font-semibold tracking-widest select-all">{{room.id}}</p>
         <div class="grid grid-cols-2 gap-3">
           <AppButton variant="quiet" @click="qrOpen = true">QR code</AppButton>
-          <ShareButton :text="`Join my game of Avalon. Game code: ${room.id}`" />
+          <ShareButton :text="`Join my game of ${words.name}. Game code: ${room.id}`" />
         </div>
         <BottomSheet title="Join the game" :open="qrOpen" @close="qrOpen = false">
           <div class="mx-auto max-w-72"><QrCode :text="link" /></div>
@@ -29,21 +29,36 @@
       <AppButton v-if="selectedPlayer" variant="danger" @click="remove">Remove {{selectedPlayer.name}} from the lobby</AppButton>
       <p v-else-if="isRoomOwner && players.length > 1" class="text-center text-sm text-muted">Tap a player to remove them.</p>
 
+      <AppCard v-if="isRoomOwner" title="Game">
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            v-for="(game, type) in GAMES"
+            :key="type"
+            type="button"
+            :aria-pressed="type == room.game.type"
+            :class="['flex min-h-20 flex-col items-center justify-center gap-1 rounded-lg border p-2', (type == room.game.type ? 'border-gold bg-raised' : 'border-line text-muted')]"
+            @click="type != room.game.type && $emit('game-changed', type)"
+          >
+            <GameIcon :name="game.goodIcon" />
+            {{game.name}}
+          </button>
+        </div>
+      </AppCard>
+
       <AppCard title="How it works">
-        <p class="mb-3 font-semibold">Avalon is a game of trust and deception. Talking is how you play it.</p>
+        <p class="mb-3 font-semibold">{{words.name}} is a game of trust and deception. Talking is how you play it.</p>
         <ul class="mb-3 grid list-disc gap-2 pl-5 marker:text-gold">
-          <li>Most of you are Good. A few are secretly Evil.</li>
-          <li>Good needs three successful quests. Evil tries to sabotage them without being caught.</li>
+          <li v-for="point in words.points" :key="point">{{point}}</li>
           <li>Discuss everything: ask, accuse, defend. You may lie about your role, but never show your screen.</li>
         </ul>
         <p class="text-sm text-muted">You get your secret role next. Every step is explained as you go.</p>
       </AppCard>
 
-      <AppCard v-if="isRoomOwner" title="Roles">
+      <AppCard v-if="isRoomOwner" :title="isAvalon ? 'Roles' : 'Settings'">
         <div class="grid gap-2">
           <component
             :is="option.toggle ? 'button' : 'div'"
-            v-for="option in options"
+            v-for="option in shownOptions"
             :key="option.name"
             :type="option.toggle ? 'button' : undefined"
             :aria-pressed="option.toggle ? option.enabled : undefined"
@@ -87,13 +102,15 @@ import GameIcon from "@/components/ui/GameIcon.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
 import { joinNames } from "@/names";
+import { GAMES, injectWords } from "@/games";
 
 const GOOD = { icon: "chalice", color: "bg-good" };
 const EVIL = { icon: "dagger", color: "bg-evil" };
 
 export default {
-  emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "player-removed", "quest-log-enabled"],
+  emits: ["game-changed", "morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "player-removed", "quest-log-enabled"],
   name: "Lobby",
+  inject: injectWords,
   components: { ActionBar, AppButton, AppCard, BottomSheet, GameIcon, GameScreen, PlayerGrid, QrCode, ReadyButton, ShareButton, StepHeading },
   props: {
     minPlayers: Number,
@@ -104,6 +121,7 @@ export default {
   },
   data() {
     return {
+      GAMES,
       link: window.location.href,
       qrOpen: false,
       selectedId: null // a player the owner may want to remove
@@ -130,6 +148,12 @@ export default {
         lines.push(`Waiting for ${joinNames(absent)} to reconnect.`);
       }
       return lines.length > 0 ? lines : ["The game will begin when all players are ready."];
+    },
+    isAvalon() {
+      return this.room.game.type != "resistance";
+    },
+    shownOptions() {
+      return this.options.filter(o => this.isAvalon || o.toggle == "quest-log-enabled");
     },
     isRoomOwner() {
       return this.playerId == this.room.ownerId;

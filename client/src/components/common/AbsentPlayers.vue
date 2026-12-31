@@ -21,7 +21,7 @@
       </div>
       <p class="mb-4">They can open the game again to come back. On another device, they open the link or enter the code <b class="tracking-widest">{{roomId}}</b>, and you then allow it.</p>
       <div class="grid gap-3">
-        <ShareButton text="Come back to our game of Avalon." />
+        <ShareButton :text="`Come back to our game of ${words.name}.`" />
         <ConfirmButton
           v-if="canEnd"
           label="Back to the lobby without them"
@@ -40,12 +40,14 @@ import ShareButton from "@/components/common/ShareButton.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import BottomSheet from "@/components/ui/BottomSheet.vue";
 import { joinNames } from "@/names";
+import { injectWords } from "@/games";
 
 // A slim notice that opens the details. They open by themselves when someone
 // asks for a seat, because that needs an answer.
 export default {
   emits: ["end-game", "answer"],
   name: "AbsentPlayers",
+  inject: injectWords,
   components: { AppButton, BottomSheet, ConfirmButton, ShareButton },
   props: {
     roomId: String,

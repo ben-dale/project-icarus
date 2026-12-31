@@ -1,5 +1,5 @@
 const { randomInt } = require('node:crypto');
-const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
+const Player = require('./Player');
 const RandomInteger = require('./RandomInteger')
 
 class AllPlayers {
@@ -47,7 +47,7 @@ class AllPlayers {
   }
 
   load(store, ids) {
-    return new AllPlayers().init(ids.map(id => new AvalonPlayer().load(store, id)));
+    return new AllPlayers().init(ids.map(id => new Player().load(store, id)));
   }
 
   shuffle() {

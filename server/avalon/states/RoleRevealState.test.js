@@ -1,6 +1,6 @@
 const RoleReveal = require('./RoleRevealState');
 const Avalon = require('../models/Avalon');
-const AvalonPlayer = require('../models/AvalonPlayer');
+const Player = require('../../common/models/Player');
 const AllPlayers = require('../../common/models/AllPlayers');
 const MockStore = require('../../mocks/MockStore');
 
@@ -11,11 +11,11 @@ test('start', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -70,11 +70,11 @@ test('start with percival and morgana', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -130,11 +130,11 @@ test('start with percival and oberon', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -191,13 +191,13 @@ test('start with percival, morgana and oberon', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
-    new AvalonPlayer().init('6', 'player6', roomId),
-    new AvalonPlayer().init('7', 'player7', roomId)
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
+    new Player().init('6', 'player6', roomId),
+    new Player().init('7', 'player7', roomId)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -241,7 +241,7 @@ test('a saved game with Morgana and Oberon but too few players leaves out Oberon
   const avalon = new Avalon().init();
   avalon.settings = avalon.settings.withMorganaEnabled(true).withOberonEnabled(true);
   const store = new MockStore();
-  const players = [1, 2, 3, 4, 5].map(i => new AvalonPlayer().init(`${i}`, `player${i}`, 'roomId'));
+  const players = [1, 2, 3, 4, 5].map(i => new Player().init(`${i}`, `player${i}`, 'roomId'));
 
   const result = new RoleReveal(avalon).start(store, new AllPlayers().init(players));
 

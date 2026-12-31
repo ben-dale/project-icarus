@@ -1,7 +1,7 @@
 const ProposalResult = require('./ProposalResultState');
 const QuestLog = require('../models/QuestLog');
 const Avalon = require('../models/Avalon');
-const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
+const Player = require('../../common/models/Player');
 const AllPlayers = require('../../common/models/AllPlayers');
 const MockStore = require('../../mocks/MockStore');
 
@@ -12,11 +12,11 @@ test('start with rejected proposal', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withProposalApproved(false),
-    new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withProposalApproved(false),
-    new AvalonPlayer().init('3', 'player3', roomId).withReady(true).withProposalApproved(false),
-    new AvalonPlayer().init('4', 'player4', roomId).withReady(true).withProposalApproved(false),
-    new AvalonPlayer().init('5', 'player5', roomId).withReady(true).withProposalApproved(false)
+    new Player().init('1', 'player1', roomId).withReady(true).withProposalApproved(false),
+    new Player().init('2', 'player2', roomId).withReady(true).withProposalApproved(false),
+    new Player().init('3', 'player3', roomId).withReady(true).withProposalApproved(false),
+    new Player().init('4', 'player4', roomId).withReady(true).withProposalApproved(false),
+    new Player().init('5', 'player5', roomId).withReady(true).withProposalApproved(false)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -29,11 +29,11 @@ test('start with rejected proposal', () => {
   expect(avalon.currentQuest.proposalAccepted).toBe(false);
 
   expect(store.playerCount()).toBe(5);
-  expect(new AvalonPlayer().load(store, '1').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '2').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '3').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '4').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '5').ready).toBe(false);
+  expect(new Player().load(store, '1').ready).toBe(false);
+  expect(new Player().load(store, '2').ready).toBe(false);
+  expect(new Player().load(store, '3').ready).toBe(false);
+  expect(new Player().load(store, '4').ready).toBe(false);
+  expect(new Player().load(store, '5').ready).toBe(false);
 });
 
 test('start with approved proposal', () => {
@@ -45,11 +45,11 @@ test('start with approved proposal', () => {
   const roomId = 'roomId';
   const store = new MockStore();
   const players = [
-    new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withReady(true).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withReady(true).withProposalApproved(false),
-    new AvalonPlayer().init('5', 'player5', roomId).withReady(true).withProposalApproved(false)
+    new Player().init('1', 'player1', roomId).withReady(true).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withReady(true).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withReady(true).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withReady(true).withProposalApproved(false),
+    new Player().init('5', 'player5', roomId).withReady(true).withProposalApproved(false)
   ];
   const allPlayers = new AllPlayers().init(players);
 
@@ -65,9 +65,9 @@ test('start with approved proposal', () => {
   expect(store.playerCount()).toBe(5);
 
   expect(store.playerCount()).toBe(5);
-  expect(new AvalonPlayer().load(store, '1').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '2').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '3').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '4').ready).toBe(false);
-  expect(new AvalonPlayer().load(store, '5').ready).toBe(false);
+  expect(new Player().load(store, '1').ready).toBe(false);
+  expect(new Player().load(store, '2').ready).toBe(false);
+  expect(new Player().load(store, '3').ready).toBe(false);
+  expect(new Player().load(store, '4').ready).toBe(false);
+  expect(new Player().load(store, '5').ready).toBe(false);
 });

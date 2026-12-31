@@ -18,16 +18,16 @@ function connect(roomId) {
   return client;
 }
 
-async function newRoom() {
+async function newRoom(type = 'avalon') {
   const creator = connect();
-  creator.socket.emit('init-avalon');
-  await creator.message('avalon-created');
+  creator.socket.emit('create-room', { type });
+  await creator.message('room-created');
   creator.close();
-  return creator.received('avalon-created')[0];
+  return creator.received('room-created')[0];
 }
 
-async function lobby(count = 5) {
-  const roomId = await newRoom();
+async function lobby(count = 5, type) {
+  const roomId = await newRoom(type);
   const seated = [];
   for (let i = 0; i < count; i++) {
     const client = connect(roomId);
@@ -44,7 +44,7 @@ const organiser = (list) => list.find(c => c.id == c.room.game.currentQuest.orga
 const withRole = (list, role) => list.find(c => c.me.role == role);
 
 async function started(options) {
-  const players = await lobby(options?.count);
+  const players = await lobby(options?.count, options?.type);
   if (options?.settings) {
     players[0].settings(options.settings);
   }
@@ -291,6 +291,87 @@ describe('a full game', () => {
     lists.slice(0, named).flat().forEach(p => expect(p.role).toBeUndefined());
     expect(target.me.metadata.sort()).toStrictEqual(evil.sort());
     expect(guard.me.metadata).toStrictEqual([]);
+  });
+});
+
+describe('The Resistance', () => {
+  beforeEach(() => start());
+  const resistance = (count, settings) => started({ count, type: 'resistance', settings });
+
+  test.each([[5, 2], [6, 2], [7, 3], [8, 3], [9, 3], [10, 4]])('%i players have %i Spies, who know each other', async (count, spies) => {
+    const settings = { percivalEnabled: true, morganaEnabled: true, questLogEnabled: false };
+    const players = await resistance(count, settings);
+    const evil = players.filter(c => c.me.role == 'SPY');
+    expect(evil.length).toBe(spies);
+    evil.forEach(c => expect(c.me).toMatchObject({ team: 'EVIL', metadata: evil.map(e => e.id) }));
+    const good = players.filter(c => c.me.role == 'RESISTANCE');
+    expect(good.length).toBe(count - spies);
+    good.forEach(c => expect(c.me).toMatchObject({ team: 'GOOD', metadata: [] }));
+    // Roles are not for this game, the vote history is.
+    expect(players[0].room.game).toMatchObject({
+      type: 'resistance', settings: { percivalEnabled: false, morganaEnabled: false, questLogEnabled: false }
+    });
+  });
+
+  test('three successful missions win at once, and only then are the roles shown', async () => {
+    const players = await resistance();
+    for (let i = 0; i < 3; i++) {
+      await playQuest(players, { sabotage: false });
+      organiser(players).ready();
+      await all(players, c => c.state(i < 2 ? 'QUEST_PROPOSING' : 'GAME_OVER'));
+    }
+    for (const c of players) {
+      expect(c.room.game.result).toBe('GOOD');
+      expect(c.messages.some(([, data]) => data?.game?.state == 'MERLIN_ID')).toBe(false);
+      const lists = c.received('players-updated');
+      expect(lists.at(-1).filter(p => p.role == 'SPY').length).toBe(2);
+      const named = lists.findIndex(list => list.some(p => p.team || p.role));
+      expect(lists.slice(named).every(list => list.every(p => p.role))).toBe(true);
+    }
+    allReady(players);
+    await all(players, c => c.until(() => c.room.game.screen == 'ROLE_REVEAL', 'new roles'));
+    expect(['RESISTANCE', 'SPY']).toContain(players[0].me.role);
+  });
+
+  test('three failed missions win for the Spies', async () => {
+    const players = await resistance();
+    for (let i = 0; i < 3; i++) {
+      await playQuest(players, { sabotage: true });
+      organiser(players).ready();
+      await all(players, c => c.state(i < 2 ? 'QUEST_PROPOSING' : 'GAME_OVER'));
+    }
+    expect(players[0].room.game.result).toBe('EVIL');
+  });
+
+  test('the same group goes on with Avalon', async () => {
+    const players = await resistance();
+    const [owner, other] = players;
+    owner.socket.emit('room-updated', { game: { type: 'avalon' } }); // not during a game
+    await owner.settled();
+    expect(owner.room.game.type).toBe('resistance');
+
+    owner.endGame();
+    await all(players, c => c.until(() => c.room.game.screen == 'LOBBY', 'lobby'));
+    expect(owner.room.game.type).toBe('resistance');
+    other.socket.emit('room-updated', { game: { type: 'avalon' } }); // not the owner
+    owner.socket.emit('room-updated', { game: { type: 'chess' } });
+    await all([owner, other], c => c.settled());
+    expect(owner.room.game.type).toBe('resistance');
+
+    other.ready();
+    await other.until(() => other.me.ready, 'ready');
+    owner.socket.emit('room-updated', { game: { type: 'avalon' } });
+    await all(players, c => c.until(() => c.room.game.type == 'avalon' && !c.me.ready, 'Avalon'));
+    allReady(players);
+    await all(players, c => c.until(() => c.room.game.screen == 'ROLE_REVEAL', 'roles'));
+    expect(withRole(players, 'MERLIN')).toBeDefined();
+  });
+
+  test('an unknown game is not created', async () => {
+    const client = connect();
+    [undefined, null, 'chess', {}, ['avalon']].forEach(type => client.socket.emit('create-room', { type }));
+    await client.settled();
+    expect(client.received('room-created')).toStrictEqual([]);
   });
 });
 
@@ -695,9 +776,9 @@ describe('what is not allowed', () => {
     await app.close();
     await start({ roomsPerHour: 2, messagesPer10s: 10 });
     const creator = connect();
-    [1, 2, 3].forEach(() => creator.socket.emit('init-avalon'));
+    [1, 2, 3].forEach(() => creator.socket.emit('create-room', { type: 'avalon' }));
     await creator.message('create-failed');
-    expect(creator.received('avalon-created').length).toBe(2);
+    expect(creator.received('room-created').length).toBe(2);
 
     const flooder = connect();
     for (let i = 0; i < 20; i++) {

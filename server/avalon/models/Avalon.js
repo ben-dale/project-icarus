@@ -15,7 +15,13 @@ const copyProposal = (proposal) => ({
   rejectedIds: proposal.rejectedIds.slice()
 });
 
+/**
+ * A game of Avalon or of The Resistance, which is the same without special
+ * roles and without a guess at the end.
+ */
 class Avalon {
+
+  static TYPES = ['avalon', 'resistance'];
 
   fromRawObject(obj) {
     this.questLogs = obj.questLogs.map(ql => new QuestLog().fromRawObject(ql));
@@ -26,6 +32,7 @@ class Avalon {
     this.state = obj.state;
     this.closed = obj.closed;
     this.result = obj.result;
+    this.type = obj.type || 'avalon'; // missing in older saved rooms
     return this;
   }
 
@@ -39,10 +46,12 @@ class Avalon {
     avalon.questLogs = this.questLogs.map(ql => ql.copy());
     avalon.proposals = this.proposals.map(copyProposal);
     avalon.result = this.result;
+    avalon.type = this.type;
     return avalon;
   }
 
-  init() {
+  init(type = 'avalon') {
+    this.type = type;
     this.closed = false;
     this.screen = 'LOBBY';
     this.state = '';
@@ -56,7 +65,7 @@ class Avalon {
 
   // A new game that is still in the lobby, with the same settings.
   backToLobby() {
-    const avalon = new Avalon().init();
+    const avalon = new Avalon().init(this.type);
     avalon.settings = this.settings.copy();
     return avalon;
   }

@@ -2,7 +2,7 @@ const Avalon = require('./Avalon');
 const Settings = require('./Settings');
 const CurrentQuest = require('./CurrentQuest');
 const AllPlayers = require('../../common/models/AllPlayers');
-const AvalonPlayer = require('./AvalonPlayer');
+const Player = require('../../common/models/Player');
 const QuestLog = require('./QuestLog');
 const MockStore = require('../../mocks/MockStore');
 
@@ -20,11 +20,11 @@ test('init instance', () => {
 test('starts the game', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -42,11 +42,11 @@ test('starts the game', () => {
 test('starts proposal vote', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -67,11 +67,11 @@ test('starts proposal vote', () => {
 test('starts proposal vote result', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -86,11 +86,11 @@ test('starts proposal vote result', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
 
@@ -103,11 +103,11 @@ test('starts proposal vote result', () => {
 test('starts quest', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -122,11 +122,11 @@ test('starts quest', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest started
@@ -140,11 +140,11 @@ test('starts quest', () => {
 test('restarts quest', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -159,11 +159,11 @@ test('restarts quest', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(false),
+    new Player().init('2', 'player2', roomId).withProposalApproved(false),
+    new Player().init('3', 'player3', roomId).withProposalApproved(false),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   const previousOrganiserId = avalon.currentQuest.organiserId;
@@ -180,11 +180,11 @@ test('restarts quest', () => {
 test('game over with EVIL win when 5 disagreements', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -199,11 +199,11 @@ test('game over with EVIL win when 5 disagreements', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(false),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(false),
+    new Player().init('2', 'player2', roomId).withProposalApproved(false),
+    new Player().init('3', 'player3', roomId).withProposalApproved(false),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest restarting
@@ -236,11 +236,11 @@ test('game over with EVIL win when 5 disagreements', () => {
 test('starts quest result reveal', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -255,20 +255,20 @@ test('starts quest result reveal', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest started
   const allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
 
@@ -281,11 +281,11 @@ test('starts quest result reveal', () => {
 test('starts next quest', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -300,20 +300,20 @@ test('starts next quest', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest started
   const allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.revealVote(0);
@@ -340,11 +340,11 @@ test('starts next quest', () => {
 test('starts merlin id', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -359,20 +359,20 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest started
   let allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.revealVote(0);
@@ -386,11 +386,11 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.next(store, allPlayersWithQuestVote); // next quest
@@ -405,11 +405,11 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.next(store, allPlayersWithQuestVote); // next quest
@@ -425,11 +425,11 @@ test('starts merlin id', () => {
 test('starts merlin id', () => {
   const roomId = '293jd9';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 
@@ -444,20 +444,20 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
 
   const allPlayersWithVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('4', 'player4', roomId).withProposalApproved(true),
-    new AvalonPlayer().init('5', 'player5', roomId).withProposalApproved(true)
+    new Player().init('1', 'player1', roomId).withProposalApproved(true),
+    new Player().init('2', 'player2', roomId).withProposalApproved(true),
+    new Player().init('3', 'player3', roomId).withProposalApproved(true),
+    new Player().init('4', 'player4', roomId).withProposalApproved(true),
+    new Player().init('5', 'player5', roomId).withProposalApproved(true)
   ]);
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   avalon = avalon.next(store, allPlayersWithVote); // quest started
   let allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.revealVote(0);
@@ -471,11 +471,11 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.next(store, allPlayersWithQuestVote); // next quest
@@ -490,11 +490,11 @@ test('starts merlin id', () => {
   avalon = avalon.next(store, allPlayers); // quest proposal
   avalon = avalon.next(store, allPlayersWithVote); // quest proposal result
   allPlayersWithQuestVote = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId).withTeam('GOOD').withRole('MERLIN').withSucceedQuest(true),
-    new AvalonPlayer().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId)
+    new Player().init('1', 'player1', roomId).withTeam('GOOD').withRole('MERLIN').withSucceedQuest(true),
+    new Player().init('2', 'player2', roomId).withTeam('EVIL').withSucceedQuest(true),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId)
   ]);
   avalon = avalon.next(store, allPlayersWithQuestVote); // quest result reveal
   avalon = avalon.next(store, allPlayersWithQuestVote); // next quest
@@ -557,4 +557,11 @@ test('a game saved before vote history existed can still be loaded', () => {
 
   expect(avalon.proposals).toStrictEqual([]);
   expect(avalon.questLogs[0]).toMatchObject({ sabotages: 0, sabotagesToFail: 1 });
+});
+
+test('a game saved before there were several games is Avalon', () => {
+  const saved = JSON.parse(JSON.stringify(new Avalon().init('resistance')));
+  expect(new Avalon().fromRawObject(saved).copy().type).toBe('resistance');
+  delete saved.type;
+  expect(new Avalon().fromRawObject(saved).type).toBe('avalon');
 });

@@ -1,6 +1,6 @@
 const BasicState = require('./BasicState');
 const Avalon = require('../models/Avalon');
-const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
+const Player = require('../../common/models/Player');
 const AllPlayers = require('../../common/models/AllPlayers');
 const MockStore = require('../../mocks/MockStore');
 
@@ -9,11 +9,11 @@ test('create BasicState, reset player statuses and emit', () => {
   const avalon = new Avalon().init();
   const roomId = 'roomId';
   const allPlayers = new AllPlayers().init([
-    new AvalonPlayer().init('1', 'player1', roomId),
-    new AvalonPlayer().init('2', 'player2', roomId),
-    new AvalonPlayer().init('3', 'player3', roomId),
-    new AvalonPlayer().init('4', 'player4', roomId),
-    new AvalonPlayer().init('5', 'player5', roomId),
+    new Player().init('1', 'player1', roomId),
+    new Player().init('2', 'player2', roomId),
+    new Player().init('3', 'player3', roomId),
+    new Player().init('4', 'player4', roomId),
+    new Player().init('5', 'player5', roomId),
   ]);
   const store = new MockStore();
 

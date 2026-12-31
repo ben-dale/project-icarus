@@ -1,5 +1,6 @@
+const Avalon = require('./models/Avalon');
 const AvalonRoom = require('./models/AvalonRoom');
-const AvalonPlayer = require('./models/AvalonPlayer');
+const Player = require('../common/models/Player');
 const AllPlayers = require('../common/models/AllPlayers');
 const { broadcast, visitorRoom } = require('./Broadcast');
 const { newRoomId, newPlayerId, newToken } = require('../common/ids');
@@ -46,7 +47,7 @@ class AvalonSocket {
         console.error(`${event} failed:`, err);
       }
     });
-    on('init-avalon', this.createRoom);
+    on('create-room', this.createRoom);
     on('get-room', this.enterRoom);
     on('player-joined', this.playerJoined);
     on('seat-requested', this.seatRequested);
@@ -92,7 +93,10 @@ class AvalonSocket {
     socket.emit('room-updated', visitorRoom(room, new AllPlayers().load(this.store, room.playerIds)));
   }
 
-  createRoom(socket) {
+  createRoom(socket, { type }) {
+    if (!Avalon.TYPES.includes(type)) {
+      return;
+    }
     // Set by Fly's proxy, which replaces whatever the browser sends.
     const address = socket.handshake.headers['fly-client-ip'] || socket.handshake.address;
     if (!this.newRooms.allow(address)) {
@@ -103,9 +107,9 @@ class AvalonSocket {
     while (new AvalonRoom().load(this.store, id)) {
       id = newRoomId(); // never take over a running game
     }
-    const room = new AvalonRoom().init(id);
+    const room = new AvalonRoom().init(id, type);
     room.save(this.store);
-    socket.emit('avalon-created', room.id);
+    socket.emit('room-created', room.id);
   }
 
   // Someone opened the page of a room, or their connection came back.
@@ -142,7 +146,7 @@ class AvalonSocket {
       socket.emit('join-failed', { reason: 'full' });
       return;
     }
-    const player = new AvalonPlayer().init(newPlayerId(), name.trim().substring(0, 8), room.id).withToken(newToken());
+    const player = new Player().init(newPlayerId(), name.trim().substring(0, 8), room.id).withToken(newToken());
     const taken = new AllPlayers().load(this.store, room.playerIds).filter(p => p.name.toLowerCase() == player.name.toLowerCase());
     if (taken.length > 0) {
       socket.emit('join-failed', { reason: 'name' });
@@ -197,7 +201,7 @@ class AvalonSocket {
     if (approvals < this.approvalsNeeded(room)) {
       return room.id;
     }
-    const returning = new AvalonPlayer().load(this.store, request.playerId).withToken(newToken());
+    const returning = new Player().load(this.store, request.playerId).withToken(newToken());
     return this.seat(request.socket, room, returning);
   }
 
@@ -296,7 +300,7 @@ class AvalonSocket {
   sender(socket) {
     const { playerId, roomId } = socket.data;
     const room = roomId && new AvalonRoom().load(this.store, roomId);
-    const player = room && room.hasPlayerId(playerId) && new AvalonPlayer().load(this.store, playerId);
+    const player = room && room.hasPlayerId(playerId) && new Player().load(this.store, playerId);
     return player ? { room, player } : null;
   }
 
@@ -340,6 +344,16 @@ class AvalonSocket {
     const quest = has(data.game, 'currentQuest') ? data.game.currentQuest : {};
 
     if (player.id == room.ownerId && game.screen == 'LOBBY') {
+      if (Avalon.TYPES.includes(data.game.type) && data.game.type != game.type) {
+        game.type = data.game.type;
+        // Nobody should start a different game than they agreed to.
+        new AllPlayers().load(this.store, room.playerIds).resetReadyStatuses().save(this.store);
+      }
+      if (has(settings, 'questLogEnabled')) {
+        game.settings = game.settings.withQuestLogEnabled(settings.questLogEnabled === true);
+      }
+    }
+    if (player.id == room.ownerId && game.screen == 'LOBBY' && game.type == 'avalon') {
       if (has(settings, 'percivalEnabled')) {
         game.settings = game.settings.withPercivalEnabled(settings.percivalEnabled === true);
       }
@@ -353,9 +367,6 @@ class AvalonSocket {
         if (morgana.fittedTo(room.playerIds.length).oberonEnabled == morgana.oberonEnabled) {
           game.settings = morgana;
         }
-      }
-      if (has(settings, 'questLogEnabled')) {
-        game.settings = game.settings.withQuestLogEnabled(settings.questLogEnabled === true);
       }
     }
 

@@ -29,35 +29,17 @@ class RoleReveal {
 
     const updatedAllPlayers = allPlayers.shuffle().resetReadyStatuses();
 
+    const isAvalon = this.avalon.type == 'avalon';
+    const [goodRole, evilRole] = isAvalon ? ['GUARD', 'MINION'] : ['RESISTANCE', 'SPY'];
     for (let i = 0; i < goodPlayerCount; i++) {
-      updatedAllPlayers.set(i, updatedAllPlayers.get(i).withTeam('GOOD').withRole('GUARD'));
+      updatedAllPlayers.set(i, updatedAllPlayers.get(i).withTeam('GOOD').withRole(goodRole));
     }
     for (let i = goodPlayerCount; i < totalPlayerCount; i++) {
-      updatedAllPlayers.set(i, updatedAllPlayers.get(i).withTeam('EVIL').withRole('MINION'));
+      updatedAllPlayers.set(i, updatedAllPlayers.get(i).withTeam('EVIL').withRole(evilRole));
     }
 
-    updatedAllPlayers.set(0, updatedAllPlayers.get(0).withRole('MERLIN'));
-    if (this.avalon.settings.percivalEnabled) {
-      updatedAllPlayers.set(1, updatedAllPlayers.get(1).withRole('PERCIVAL'));
-    }
-
-    updatedAllPlayers.set(goodPlayerCount, updatedAllPlayers.get(goodPlayerCount).withRole('ASSASSIN'));
-
-    if (this.avalon.settings.morganaEnabled && !this.avalon.settings.oberonEnabled) {
-      const index = totalPlayerCount - 1;
-      updatedAllPlayers.set(index, updatedAllPlayers.get(index).withRole('MORGANA'));
-    }
-
-    if (this.avalon.settings.oberonEnabled && !this.avalon.settings.morganaEnabled) {
-      const index = totalPlayerCount - 1
-      updatedAllPlayers.set(index, updatedAllPlayers.get(index).withRole('OBERON'));
-    }
-
-    if (this.avalon.settings.oberonEnabled && this.avalon.settings.morganaEnabled && totalPlayerCount >= 7) {
-      const morganaIndex = totalPlayerCount - 1;
-      const oberonIndex = totalPlayerCount - 2;
-      updatedAllPlayers.set(morganaIndex, updatedAllPlayers.get(morganaIndex).withRole('MORGANA'));
-      updatedAllPlayers.set(oberonIndex, updatedAllPlayers.get(oberonIndex).withRole('OBERON'));
+    if (isAvalon) {
+      this.dealSpecialRoles(updatedAllPlayers, goodPlayerCount, totalPlayerCount);
     }
 
     // evil player information to send to certain players
@@ -81,6 +63,32 @@ class RoleReveal {
     updatedAllPlayers.save(store);
 
     return this.avalon;
+  }
+
+  dealSpecialRoles(updatedAllPlayers, goodPlayerCount, totalPlayerCount) {
+    updatedAllPlayers.set(0, updatedAllPlayers.get(0).withRole('MERLIN'));
+    if (this.avalon.settings.percivalEnabled) {
+      updatedAllPlayers.set(1, updatedAllPlayers.get(1).withRole('PERCIVAL'));
+    }
+
+    updatedAllPlayers.set(goodPlayerCount, updatedAllPlayers.get(goodPlayerCount).withRole('ASSASSIN'));
+
+    if (this.avalon.settings.morganaEnabled && !this.avalon.settings.oberonEnabled) {
+      const index = totalPlayerCount - 1;
+      updatedAllPlayers.set(index, updatedAllPlayers.get(index).withRole('MORGANA'));
+    }
+
+    if (this.avalon.settings.oberonEnabled && !this.avalon.settings.morganaEnabled) {
+      const index = totalPlayerCount - 1
+      updatedAllPlayers.set(index, updatedAllPlayers.get(index).withRole('OBERON'));
+    }
+
+    if (this.avalon.settings.oberonEnabled && this.avalon.settings.morganaEnabled && totalPlayerCount >= 7) {
+      const morganaIndex = totalPlayerCount - 1;
+      const oberonIndex = totalPlayerCount - 2;
+      updatedAllPlayers.set(morganaIndex, updatedAllPlayers.get(morganaIndex).withRole('MORGANA'));
+      updatedAllPlayers.set(oberonIndex, updatedAllPlayers.get(oberonIndex).withRole('OBERON'));
+    }
   }
 }
 

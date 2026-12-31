@@ -7,7 +7,7 @@
           v-if="result.revealed"
           :class="['turn-over flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl', (result.choice == 'SABOTAGE' ? 'bg-evil' : 'bg-good')]"
         >
-          <GameIcon :name="result.choice == 'SABOTAGE' ? 'dagger' : 'chalice'" class="size-9!" />
+          <GameIcon :name="result.choice == 'SABOTAGE' ? 'dagger' : words.goodIcon" class="size-9!" />
           {{result.choice == 'SABOTAGE' ? 'Sabotage' : 'Succeed'}}
         </div>
         <button
@@ -24,10 +24,10 @@
       :class="['flex items-center justify-center gap-2 rounded-xl p-3 text-center font-title text-lg', (questResult == 'FAIL' ? 'bg-evil' : 'bg-good')]"
       role="status"
     >
-      <GameIcon :name="questResult == 'FAIL' ? 'dagger' : 'chalice'" />
-      The quest has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.
+      <GameIcon :name="questResult == 'FAIL' ? 'dagger' : words.goodIcon" />
+      The {{words.quest}} has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.
     </p>
-    <p v-if="questResult == 'FAIL'" class="text-center">Only Evil can sabotage. Who was it?</p>
+    <p v-if="questResult == 'FAIL'" class="text-center">Only {{words.evil}} can sabotage. Who was it?</p>
     <ActionBar
       :label="playerIsOrganiser ? 'Continue' : ''"
       :disabled="!questResult"
@@ -41,10 +41,12 @@
 import ActionBar from "@/components/common/ActionBar.vue";
 import GameIcon from "@/components/ui/GameIcon.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
+import { injectWords } from "@/games";
 
 export default {
   emits: ["player-ready", "reveal-quest-vote"],
   name: "QuestResultReveal",
+  inject: injectWords,
   components: { ActionBar, GameIcon, StepHeading },
   props: {
     playerIsOrganiser: Boolean,
@@ -62,7 +64,7 @@ export default {
           : `${this.organiserName} is revealing the votes.`
       ];
       if (this.sabotagesToFail > 1) {
-        lines.push("This quest only fails with two Sabotages.");
+        lines.push(`This ${this.words.quest} only fails with two Sabotages.`);
       }
       return lines;
     }

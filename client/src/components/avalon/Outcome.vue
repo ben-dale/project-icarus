@@ -1,7 +1,7 @@
 <template>
   <section class="flex flex-1 flex-col gap-4">
     <div :class="['rounded-xl p-4 text-center', (winner == 'EVIL' ? 'bg-evil' : 'bg-good')]">
-      <GameIcon :name="winner == 'EVIL' ? 'dagger' : 'chalice'" class="size-12!" />
+      <GameIcon :name="winner == 'EVIL' ? 'dagger' : words.goodIcon" class="size-12!" />
       <h1 class="mt-2 font-title text-xl">{{outcome}}</h1>
       <p v-if="chosenName" class="mt-2">The Assassin chose {{chosenName}}.</p>
     </div>
@@ -33,10 +33,12 @@ import ActionBar from "@/components/common/ActionBar.vue";
 import ConfirmButton from "@/components/common/ConfirmButton.vue";
 import GameIcon from "@/components/ui/GameIcon.vue";
 import { ROLE_NAMES } from "@/roles";
+import { injectWords } from "@/games";
 
 export default {
   emits: ["player-ready", "end-game"],
   name: "Outcome",
+  inject: injectWords,
   components: { ActionBar, ConfirmButton, GameIcon },
   props: {
     winner: String,
@@ -50,8 +52,8 @@ export default {
   computed: {
     sides() {
       return [
-        { team: "GOOD", title: "Good", color: "bg-good", icon: "chalice" },
-        { team: "EVIL", title: "Evil", color: "bg-evil", icon: "dagger" }
+        { team: "GOOD", title: this.words.good, color: "bg-good", icon: this.words.goodIcon },
+        { team: "EVIL", title: this.words.evil, color: "bg-evil", icon: "dagger" }
       ].map(side => ({ ...side, players: this.players.filter(p => p.team == side.team) }));
     }
   },

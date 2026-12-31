@@ -9,6 +9,14 @@ class NextQuest {
   start(store, allPlayers) {
     const questFailCount = this.avalon.questLogs.filter(ql => ql.result == 'FAIL').length;
     const questSucceedCount = this.avalon.questLogs.filter(ql => ql.result == 'SUCCEED').length;
+    if (questSucceedCount >= 3 && this.avalon.type == 'resistance') {
+      this.avalon.screen = 'GAME';
+      this.avalon.state = 'GAME_OVER';
+      this.avalon.result = 'GOOD';
+      allPlayers.resetReadyStatuses().resetVotes().save(store);
+      return;
+    }
+
     if (questSucceedCount >= 3) {
       this.avalon.screen = 'GAME';
       this.avalon.state = 'MERLIN_ID';

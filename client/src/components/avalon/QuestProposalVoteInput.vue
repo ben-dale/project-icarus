@@ -4,8 +4,8 @@
     <PlayerGrid :players="team" :leaderId="leaderId" />
     <div class="grid gap-2 text-center text-sm text-muted">
       <p>Everyone will see your vote. A tie rejects the team.</p>
-      <p v-if="disagreements == 4" class="text-base font-bold text-ivory">If this team is rejected, Evil wins.</p>
-      <p v-else>Evil wins if five teams in a row are rejected.</p>
+      <p v-if="disagreements == 4" class="text-base font-bold text-ivory">If this team is rejected, {{words.evilWins}}.</p>
+      <p v-else>{{capitalized(words.evilWins)}} if five teams in a row are rejected.</p>
     </div>
     <div class="mt-auto grid grid-cols-2 gap-3">
       <ChoiceCard icon="shield" label="Approve" :selected="vote == 'APPROVE'" @click="$emit('player-approve-proposal', true)" />
@@ -20,10 +20,12 @@ import ActionBar from "@/components/common/ActionBar.vue";
 import PlayerGrid from "@/components/common/PlayerGrid.vue";
 import ChoiceCard from "@/components/ui/ChoiceCard.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
+import { capitalized, injectWords } from "@/games";
 
 export default {
   emits: ["player-approve-proposal"],
   name: "QuestProposalVoteInput",
+  inject: injectWords,
   components: { ActionBar, ChoiceCard, PlayerGrid, StepHeading },
   props: {
     organiser: String,
@@ -32,6 +34,7 @@ export default {
     disagreements: Number,
     vote: String,
     waitingText: String
-  }
+  },
+  methods: { capitalized }
 };
 </script>

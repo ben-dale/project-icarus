@@ -5,15 +5,18 @@
       <TextInput buttonText="Join" placeholder="Game code" :length="6" code @submit="joinRoom" />
     </AppCard>
     <GameOption
-      name="The Resistance: Avalon"
-      description="Avalon pits the forces of Good and Evil in a battle to control the future of civilization."
+      v-for="(game, type) in GAMES"
+      :key="type"
+      class="mb-4"
+      :name="game.name"
+      :description="game.description"
       :minPlayers="5"
       :maxPlayers="10"
       :teams="2"
-      @play="initAvalon"
+      @play="createRoom(type)"
     />
-    <p v-if="failed" class="mt-4 text-center" role="alert">Too many games were created from your network. Please try again in an hour.</p>
-    <div class="mt-4 mb-6 grid min-h-32 place-items-center rounded-xl border border-dashed border-line p-4 text-center text-muted">
+    <p v-if="failed" class="mb-4 text-center" role="alert">Too many games were created from your network. Please try again in an hour.</p>
+    <div class="mb-6 grid min-h-32 place-items-center rounded-xl border border-dashed border-line p-4 text-center text-muted">
       More games coming soon!
     </div>
     <button type="button" class="mx-auto mt-auto min-h-11 px-4 text-sm text-muted underline" @click="creditsOpen = true">Credits</button>
@@ -34,6 +37,7 @@ import TextInput from "@/components/common/TextInput.vue";
 import AppCard from "@/components/ui/AppCard.vue";
 import BottomSheet from "@/components/ui/BottomSheet.vue";
 import { socket } from "@/socket";
+import { GAMES } from "@/games";
 
 export default {
   name: "Home",
@@ -45,32 +49,32 @@ export default {
     Title
   },
   data() {
-    return { failed: false, creditsOpen: false };
+    return { GAMES, failed: false, creditsOpen: false };
   },
   created() {
-    socket.on("avalon-created", this.openRoom);
+    socket.on("room-created", this.openRoom);
     socket.on("create-failed", this.showFailure);
   },
   beforeUnmount() {
-    socket.off("avalon-created", this.openRoom);
+    socket.off("room-created", this.openRoom);
     socket.off("create-failed", this.showFailure);
   },
   methods: {
-    initAvalon() {
+    createRoom(type) {
       socket.connect();
-      socket.emit("init-avalon");
+      socket.emit("create-room", { type });
     },
     joinRoom(code) {
       const roomId = code.replace(/\W/g, "").toUpperCase();
       if (roomId) {
-        this.$router.push({ name: "AvalonGame", params: { roomId } });
+        this.$router.push({ name: "GameRoom", params: { roomId } });
       }
     },
     showFailure() {
       this.failed = true;
     },
     openRoom(roomId) {
-      this.$router.replace({ name: "AvalonGame", params: { roomId } });
+      this.$router.replace({ name: "GameRoom", params: { roomId } });
     }
   }
 };

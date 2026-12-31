@@ -1,10 +1,10 @@
 <template>
   <section class="flex flex-1 flex-col gap-4">
-    <StepHeading title="You are on the quest" :lines="lines" />
+    <StepHeading :title="`You are on the ${words.quest}`" :lines="lines" />
     <PlayerGrid :players="team" showReady />
     <p class="mt-auto min-h-6 text-center" role="status">{{note}}</p>
     <div class="grid grid-cols-2 gap-3">
-      <ChoiceCard icon="chalice" label="Succeed" :selected="choice == 'SUCCEED'" :disabled="confirmed" @click="choose('SUCCEED')" />
+      <ChoiceCard :icon="words.goodIcon" label="Succeed" :selected="choice == 'SUCCEED'" :disabled="confirmed" @click="choose('SUCCEED')" />
       <ChoiceCard icon="dagger" label="Sabotage" :selected="choice == 'SABOTAGE'" :disabled="confirmed" @click="choose('SABOTAGE')" />
     </div>
     <ActionBar v-if="confirmed" :text="waitingText" />
@@ -22,12 +22,14 @@ import ActionBar from "@/components/common/ActionBar.vue";
 import PlayerGrid from "@/components/common/PlayerGrid.vue";
 import ChoiceCard from "@/components/ui/ChoiceCard.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
+import { injectWords } from "@/games";
 
 // Must look the same for Good and Evil, as others may be looking. Only someone
 // Good who taps Sabotage learns that they cannot.
 export default {
   emits: ["player-succeed-quest"],
   name: "QuestOutcomeVoteInput",
+  inject: injectWords,
   components: { ActionBar, ChoiceCard, PlayerGrid, StepHeading },
   props: {
     isEvil: Boolean,
@@ -49,7 +51,7 @@ export default {
     lines() {
       const lines = ["Choose in secret. Nobody will see who chose what."];
       if (this.sabotagesToFail > 1) {
-        lines.push("This quest only fails with two Sabotages.");
+        lines.push(`This ${this.words.quest} only fails with two Sabotages.`);
       }
       return lines;
     }
@@ -57,7 +59,7 @@ export default {
   methods: {
     choose(choice) {
       const allowed = choice == "SUCCEED" || this.isEvil;
-      this.note = allowed ? "" : "Good players can only choose Succeed.";
+      this.note = allowed ? "" : this.words.onlySucceed;
       if (allowed) {
         this.selected = choice;
       }
