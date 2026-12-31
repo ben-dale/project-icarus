@@ -38,7 +38,7 @@
         <ReadyButton
           :isPlayerReady="isPlayerReady"
           :disabled="questResult == ''"
-          v-on="$listeners"
+          @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
         />
       </div>
     </div>
@@ -47,7 +47,7 @@
         <div class="card-body pb-5">
           <ReadyButton
             :isPlayerReady="isPlayerReady"
-            v-on="$listeners"
+            @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
             :disabled="questResult == ''"
           />
         </div>
@@ -59,6 +59,7 @@
 <script>
 import ReadyButton from "@/components/common/ReadyButton.vue";
 export default {
+  emits: ["player-not-ready", "player-ready", "reveal-quest-vote"],
   name: "QuestResultReveal",
   components: { ReadyButton },
   props: {

@@ -28,6 +28,7 @@
 
 <script>
 export default {
+  emits: ["player-ready"],
   props: {
     winner: String,
     outcome: String,

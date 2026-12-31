@@ -103,16 +103,13 @@
           <div class="card-footer bg-primary d-none d-md-block">
             <div class="row">
               <div class="col-6">
-                <ReadyButton :isPlayerReady="isPlayerReady" v-on="$listeners" />
+                <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
               </div>
               <div class="col-6">
                 <button
-                  class="btn-copy-link btn btn-block btn-secondary"
-                  data-toggle="tooltip"
-                  data-placement="top"
-                  title="Copied!"
+                  class="btn btn-block btn-secondary"
                   @click="share"
-                >Share</button>
+                >{{copied ? 'Copied!' : 'Share'}}</button>
               </div>
             </div>
           </div>
@@ -124,16 +121,13 @@
         <div class="card-body">
           <div class="row">
             <div class="col-12 col-md-6 pb-3">
-              <ReadyButton :isPlayerReady="isPlayerReady" v-on="$listeners" />
+              <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
             </div>
             <div class="col-12 col-md-3">
               <button
-                class="btn-copy-link-sm btn btn-block btn-secondary"
-                data-toggle="tooltip"
-                data-placement="top"
-                title="Copied!"
-                @click="shareSmall"
-              >Share</button>
+                class="btn btn-block btn-secondary"
+                @click="share"
+              >{{copied ? 'Copied!' : 'Share'}}</button>
             </div>
           </div>
         </div>
@@ -149,28 +143,24 @@
 import ReadyButton from "@/components/common/ReadyButton.vue";
 import PlayerReadyBar from "@/components/common/PlayerReadyBar.vue";
 import Footer from "@/components/common/Footer.vue";
-import $ from "jquery";
 
 export default {
+  emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "quest-log-enabled"],
   name: "Lobby",
   components: { ReadyButton, PlayerReadyBar, Footer },
   props: {
     minPlayers: Number,
-    socket: Object,
+    playerId: String,
     room: Object,
     players: Array,
     isPlayerReady: Boolean
   },
-  created() {
-    $(function() {
-      $('[data-toggle="tooltip"]').tooltip();
-      $(".btn-copy-link").tooltip("disable");
-      $(".btn-copy-link-sm").tooltip("disable");
-    });
+  data() {
+    return { copied: false };
   },
   computed: {
     isRoomOwner() {
-      return this.room && this.socket.id == this.room.ownerId;
+      return this.room && this.playerId == this.room.ownerId;
     },
     playersStillNeeded() {
       return this.players.length >= this.minPlayers
@@ -179,25 +169,10 @@ export default {
     }
   },
   methods: {
-    share() {
-      navigator.clipboard.writeText(window.location.href);
-      $(".btn-copy-link").tooltip("enable");
-      $(".btn-copy-link").tooltip("show");
-      setTimeout(() => {
-        $(".btn-copy-link").tooltip("hide");
-        $(".btn-copy-link").tooltip("disable");
-        $(".btn-copy-link").trigger("blur");
-      }, 400);
-    },
-    shareSmall() {
-      navigator.clipboard.writeText(window.location.href);
-      $(".btn-copy-link-sm").tooltip("enable");
-      $(".btn-copy-link-sm").tooltip("show");
-      setTimeout(() => {
-        $(".btn-copy-link-sm").tooltip("hide");
-        $(".btn-copy-link-sm").tooltip("disable");
-        $(".btn-copy-link-sm").trigger("blur");
-      }, 400);
+    async share() {
+      await navigator.clipboard.writeText(window.location.href);
+      this.copied = true;
+      setTimeout(() => (this.copied = false), 1000);
     },
     percivalEnabled(enabled) {
       this.$emit("percival-enabled", enabled);

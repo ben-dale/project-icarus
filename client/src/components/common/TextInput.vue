@@ -33,6 +33,7 @@
 <script>
 import Footer from "@/components/common/Footer.vue";
 export default {
+  emits: ["submit"],
   name: "TextInput",
   components: { Footer },
   props: {

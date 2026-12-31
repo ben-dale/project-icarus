@@ -24,5 +24,5 @@ $secondary: #bac2c8;
 $primary: #424347;
 $dark: #282829;
 $body-bg: #282829;
-@import "bootstrap";
+@import "bootstrap/scss/bootstrap";
 </style>

@@ -32,7 +32,7 @@
         <ReadyButton
           :isPlayerReady="isPlayerReady"
           :disabled="requiredPlayers != proposedPlayerIds.length"
-          v-on="$listeners"
+          @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
         />
       </div>
     </div>
@@ -42,7 +42,7 @@
           <ReadyButton
             :isPlayerReady="isPlayerReady"
             :disabled="requiredPlayers != proposedPlayerIds.length"
-            v-on="$listeners"
+            @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')"
           />
         </div>
       </div>
@@ -54,6 +54,7 @@
 import ReadyButton from "@/components/common/ReadyButton.vue";
 
 export default {
+  emits: ["player-not-ready", "player-ready"],
   name: "PlayerSelection",
   components: { ReadyButton },
   props: {

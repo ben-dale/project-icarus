@@ -19,6 +19,7 @@
 
 <script>
 export default {
+  emits: ["play"],
   name: "GameOption",
   props: {
     name: String,

@@ -8,6 +8,7 @@
 </template>
 <script>
 export default {
+  emits: ["player-not-ready", "player-ready"],
   name: "ReadyButton",
   props: {
     isPlayerReady: Boolean,

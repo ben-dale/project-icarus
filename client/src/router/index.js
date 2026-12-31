@@ -1,9 +1,6 @@
-import Vue from 'vue'
-import VueRouter from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import Donate from '../views/Donate.vue'
-
-Vue.use(VueRouter)
 
 const routes = [
   {
@@ -24,20 +21,15 @@ const routes = [
   }
 ]
 
-if (process.env.NODE_ENV == "development") {
-  routes.push(
-    {
-      path: '/components',
-      name: 'Components',
-      component: () => import ('../views/Components.vue')
-    }
-  )
+if (import.meta.env.DEV) {
+  routes.push({
+    path: '/components',
+    name: 'Components',
+    component: () => import('../views/Components.vue')
+  })
 }
 
-const router = new VueRouter({
-  mode: 'history',
-  base: process.env.BASE_URL,
+export default createRouter({
+  history: createWebHistory(),
   routes
 })
-
-export default router

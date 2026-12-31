@@ -22,49 +22,32 @@
 </template>
 
 <script>
-import io from "socket.io-client";
 import GameOption from "@/components/index/GameOption.vue";
-import Footer from '@/components/common/Footer.vue'
+import Footer from "@/components/common/Footer.vue";
 import Title from "@/components/index/Title.vue";
+import { socket } from "@/socket";
 
 export default {
-  name: "App",
+  name: "Home",
   components: {
     GameOption,
     Footer,
     Title
   },
+  created() {
+    socket.on("avalon-created", this.openRoom);
+  },
+  beforeUnmount() {
+    socket.off("avalon-created", this.openRoom);
+  },
   methods: {
     initAvalon() {
-      this.socket.emit("connect-avalon");
-      this.socket.emit("init-avalon");
+      socket.connect();
+      socket.emit("init-avalon");
     },
-    initResistance() {
-      this.socket.emit("connect-resistance");
-      this.socket.emit("init-resistance");
-    },
-    inDevMode() {
-      return process.env.NODE_ENV == "development";
+    openRoom(roomId) {
+      this.$router.replace({ name: "AvalonGame", params: { roomId } });
     }
-  },
-  data: function() {
-    let socket = null;
-    if (this.inDevMode()) {
-      socket = io.connect("http://localhost:3000", {
-        upgrade: false,
-        transports: ["websocket"]
-      });
-    } else {
-      socket = io.connect({ upgrade: false, transports: ["websocket"] });
-    }
-    socket.on("avalon-created", roomId => {
-      this.$router.replace({ name: `AvalonGame`, params: { socket, roomId } });
-    });
-    socket.on("resistance-created", roomId => {
-      this.$router.replace({ name: `ResistanceGame`, params: { socket, roomId } });
-    })
-    return { socket };
   }
 };
 </script>
-

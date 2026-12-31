@@ -87,14 +87,14 @@
     
     <div class="row mt-3 d-none d-lg-block">
       <div class="col-6 offset-3">
-        <ReadyButton :isPlayerReady="isPlayerReady" v-on="$listeners" />
+        <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
       </div>
     </div>
 
     <div class="fixed-bottom">
       <div class="card bg-primary rounded-0 d-none d-block d-lg-none">
         <div class="card-body pb-5">
-          <ReadyButton :isPlayerReady="isPlayerReady" v-on="$listeners" />
+          <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
         </div>
       </div>
     </div>
@@ -104,6 +104,7 @@
 import PlayerReadyBar from "@/components/common/PlayerReadyBar.vue";
 import ReadyButton from "@/components/common/ReadyButton.vue";
 export default {
+  emits: ["player-not-ready", "player-ready"],
   name: "RoleReveal",
   components: { PlayerReadyBar, ReadyButton },
   props: {

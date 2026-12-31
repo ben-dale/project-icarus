@@ -71,7 +71,7 @@
           :playerIsOrganiser="true"
           organiserName="Ben"
           :results="[{choice: 'SABOTAGE', revealed: true},{choice: 'SUCCEED', revealed: true},{choice: 'SABOTAGE', revealed: false},{choice: 'SABOTAGE', revealed: false}]"
-          questResult
+          questResult=""
           :isPlayerReady="true"
         />
       </div>
