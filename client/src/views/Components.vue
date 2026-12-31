@@ -197,7 +197,8 @@ export default {
         TextInput: { props: { buttonText: "Enter", placeholder: "Name" } },
         ActionBar: { props: { label: "Continue" } },
         ConfirmButton: { props: { label: "Do it", confirmLabel: "Really?" } },
-        CopyLinkButton: { props: { label: "Copy link" } },
+        ShareButton: { props: { text: "Join my game." } },
+        QrCode: { props: { text: "https://example.com/avalon/BKRTMZ" } },
         ReadyButton: { props: { isPlayerReady: true } },
         Title: {},
         GameOption: {

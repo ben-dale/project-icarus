@@ -21,7 +21,7 @@
       </div>
       <p class="mb-4">They can open the game again to come back. On another device, they open the link or enter the code <b class="tracking-widest">{{roomId}}</b>, and you then allow it.</p>
       <div class="grid gap-3">
-        <CopyLinkButton label="Copy link" />
+        <ShareButton text="Come back to our game of Avalon." />
         <ConfirmButton
           v-if="canEnd"
           label="Back to the lobby without them"
@@ -36,7 +36,7 @@
 
 <script>
 import ConfirmButton from "@/components/common/ConfirmButton.vue";
-import CopyLinkButton from "@/components/common/CopyLinkButton.vue";
+import ShareButton from "@/components/common/ShareButton.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import BottomSheet from "@/components/ui/BottomSheet.vue";
 import { joinNames } from "@/names";
@@ -46,7 +46,7 @@ import { joinNames } from "@/names";
 export default {
   emits: ["end-game", "answer"],
   name: "AbsentPlayers",
-  components: { AppButton, BottomSheet, ConfirmButton, CopyLinkButton },
+  components: { AppButton, BottomSheet, ConfirmButton, ShareButton },
   props: {
     roomId: String,
     ownerName: String,

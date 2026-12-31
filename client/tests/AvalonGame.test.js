@@ -186,6 +186,14 @@ test('lobby: everyone reads how the game works', async () => {
   }
 })
 
+test('lobby: shows a QR code', async () => {
+  const wrapper = await openAs(1, makeRoom({ closed: false, screen: 'LOBBY' }))
+  expect(sheet(wrapper, 'Join the game').attributes('open')).toBeUndefined()
+  await button(wrapper, 'QR code').trigger('click')
+  expect(sheet(wrapper, 'Join the game').attributes('open')).toBeDefined()
+  expect(wrapper.findComponent({ name: 'QrCode' }).props('text')).toBe(window.location.href)
+})
+
 test('lobby: other players cannot change roles', async () => {
   const wrapper = await openAs(1, makeRoom({ closed: false, screen: 'LOBBY' }))
   expect(button(wrapper, 'Morgana')).toBeUndefined()
@@ -521,7 +529,7 @@ test('the game goes on without a player who left', async () => {
   await button(wrapper, 'Bob has lost').trigger('click')
   expect(sheet(wrapper, 'Missing players').attributes('open')).toBeDefined()
   expect(sheet(wrapper, 'Missing players').text()).toContain('enter the code r1')
-  await button(wrapper, 'Copy link').trigger('click')
+  await button(wrapper, 'Share link').trigger('click')
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
   await button(wrapper, 'Back to the lobby').trigger('click')
   await button(wrapper, 'End this game').trigger('click')

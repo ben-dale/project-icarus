@@ -8,7 +8,15 @@
       <AppCard class="text-center">
         <p class="text-sm text-muted">Game code</p>
         <p class="mb-3 text-4xl font-semibold tracking-widest select-all">{{room.id}}</p>
-        <CopyLinkButton label="Share link" />
+        <div class="grid grid-cols-2 gap-3">
+          <AppButton variant="quiet" @click="qrOpen = true">QR code</AppButton>
+          <ShareButton :text="`Join my game of Avalon. Game code: ${room.id}`" />
+        </div>
+        <BottomSheet title="Join the game" :open="qrOpen" @close="qrOpen = false">
+          <div class="mx-auto max-w-72"><QrCode :text="link" /></div>
+          <p class="mt-4 text-3xl font-semibold tracking-widest">{{room.id}}</p>
+          <p class="mt-2 text-muted">Scan this with your phone's camera to join.</p>
+        </BottomSheet>
       </AppCard>
       <PlayerGrid
         :players="players"
@@ -68,11 +76,13 @@
 
 <script>
 import ActionBar from "@/components/common/ActionBar.vue";
-import CopyLinkButton from "@/components/common/CopyLinkButton.vue";
 import PlayerGrid from "@/components/common/PlayerGrid.vue";
+import QrCode from "@/components/common/QrCode.vue";
 import ReadyButton from "@/components/common/ReadyButton.vue";
+import ShareButton from "@/components/common/ShareButton.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppCard from "@/components/ui/AppCard.vue";
+import BottomSheet from "@/components/ui/BottomSheet.vue";
 import GameIcon from "@/components/ui/GameIcon.vue";
 import GameScreen from "@/components/ui/GameScreen.vue";
 import StepHeading from "@/components/ui/StepHeading.vue";
@@ -84,7 +94,7 @@ const EVIL = { icon: "dagger", color: "bg-evil" };
 export default {
   emits: ["morgana-enabled", "oberon-enabled", "percival-enabled", "player-not-ready", "player-ready", "player-removed", "quest-log-enabled"],
   name: "Lobby",
-  components: { ActionBar, AppButton, AppCard, CopyLinkButton, GameIcon, GameScreen, PlayerGrid, ReadyButton, StepHeading },
+  components: { ActionBar, AppButton, AppCard, BottomSheet, GameIcon, GameScreen, PlayerGrid, QrCode, ReadyButton, ShareButton, StepHeading },
   props: {
     minPlayers: Number,
     playerId: String,
@@ -93,7 +103,11 @@ export default {
     isPlayerReady: Boolean
   },
   data() {
-    return { selectedId: null }; // a player the owner may want to remove
+    return {
+      link: window.location.href,
+      qrOpen: false,
+      selectedId: null // a player the owner may want to remove
+    };
   },
   methods: {
     remove() {
