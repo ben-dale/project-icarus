@@ -109,6 +109,26 @@ test('home page connects only when a lobby is created', async () => {
   expect(socket.disconnect).not.toHaveBeenCalled()
 })
 
+test('home page opens a game by its code', async () => {
+  const push = vi.fn()
+  const wrapper = mount(Home, { global: { mocks: { $router: { push } } } })
+  await button(wrapper, 'Join').trigger('click')
+  expect(push).not.toHaveBeenCalled()
+  await wrapper.find('input').setValue(' bkrtm')
+  await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+  expect(push).toHaveBeenCalledWith({ name: 'AvalonGame', params: { roomId: 'BKRTM' } })
+})
+
+test('home page shows the credits on request', async () => {
+  const wrapper = mount(Home)
+  const credits = sheet(wrapper, 'Credits')
+  expect(credits.attributes('open')).toBeUndefined()
+  await button(wrapper, 'Credits').trigger('click')
+  expect(credits.attributes('open')).toBeDefined()
+  expect(credits.find('a[href="https://ben-dale.co.uk"]').text()).toBe('Ben Dale')
+  expect(credits.find('a[href="https://game-icons.net"]').exists()).toBe(true)
+})
+
 test('joins with a name and remembers the seat', async () => {
   const wrapper = await open()
   await receive('room-updated', makeRoom({ closed: false, screen: 'LOBBY' }, { playerIds: [] }))
@@ -146,6 +166,7 @@ test('explains missing, full and started games', async () => {
 
 test('lobby: owner changes roles, shares the link and gets ready', async () => {
   const wrapper = await openAs(0, makeRoom({ closed: false, screen: 'LOBBY' }))
+  expect(wrapper.text()).toContain('Game coder1')
   await button(wrapper, 'Morgana').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { settings: { morganaEnabled: true } } })
 
@@ -156,6 +177,13 @@ test('lobby: owner changes roles, shares the link and gets ready', async () => {
 
   await button(wrapper, 'Ready').trigger('click')
   expect(socket.emit.mock.calls.filter(([, data]) => data.ready === true).length).toBe(1)
+})
+
+test('lobby: everyone reads how the game works', async () => {
+  for (const player of [0, 1]) {
+    const wrapper = await openAs(player, makeRoom({ closed: false, screen: 'LOBBY' }))
+    expect(wrapper.text()).toContain('Talking is how you play it')
+  }
 })
 
 test('lobby: other players cannot change roles', async () => {
@@ -195,7 +223,7 @@ test.each([
   ['PERCIVAL', { percivalEnabled: true }, ['You know who Merlin is'], ['Morgana']],
   ['PERCIVAL', ALL_ROLES, ['Merlin or Morgana', 'do not know which is which'], []],
   ['MINION', {}, ['Minion of Mordred', 'five teams in a row', 'Evil Team'], ['Oberon']],
-  ['ASSASSIN', ALL_ROLES, ['You will choose', 'Oberon is also Evil'], []],
+  ['ASSASSIN', ALL_ROLES, ['you choose who you think is Merlin', 'Oberon is also Evil'], []],
   ['MORGANA', { morganaEnabled: true }, ['You are Morgana'], ['Percival', 'Oberon']],
   ['MORGANA', ALL_ROLES, ['Percival sees both you and Merlin', 'Oberon is also Evil'], []],
   ['OBERON', ALL_ROLES, ['do not know the other Evil players'], ['Evil Team', 'know each other']]
@@ -209,8 +237,11 @@ test.each([
 
 test('explains the voting rules', async () => {
   let wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL', currentQuest: { disagreements: 3 } }))
-  expect(wrapper.text()).toContain('a tie rejects the team')
-  expect(wrapper.text()).toContain('Rejected so far: 3')
+  expect(wrapper.text()).toContain('A tie rejects the team')
+  expect(wrapper.text()).toContain('five teams in a row are rejected')
+  expect(wrapper.text()).not.toContain('If this team is rejected, Evil wins')
+  wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSAL', currentQuest: { disagreements: 4 } }))
+  expect(wrapper.text()).toContain('If this team is rejected, Evil wins')
 
   const proposedPlayerIds = ['0', '3']
   for (const [sabotagesToFail, shown] of [[1, false], [2, true]]) {
@@ -253,7 +284,7 @@ test('leader picks a team while the others wait', async () => {
   wrapper = await openAs(1, makeRoom({ state: 'QUEST_PROPOSING', waitingFor: ['0'] }))
   expect(wrapper.text()).toContain('Waiting for Ann.')
   expect(button(wrapper, 'Propose team')).toBeUndefined()
-  expect(wrapper.text()).toContain('Ann is the current leader')
+  expect(wrapper.text()).toContain('Ann leads Quest 1 and is choosing 2 players')
 })
 
 test('voting on a team, and the result', async () => {
@@ -293,7 +324,7 @@ test('only Evil can sabotage, and only the team votes', async () => {
   expect(button(wrapper, 'Sabotage').attributes('disabled')).toBeDefined()
 
   wrapper = await openAs(1, room)
-  expect(wrapper.text()).toContain('The quest is underway')
+  expect(wrapper.text()).toContain('The team is choosing in secret')
 })
 
 test('leader reveals the votes one by one', async () => {
@@ -302,6 +333,13 @@ test('leader reveals the votes one by one', async () => {
   expect(wrapper.find('main').text()).toContain('Sabotage')
   await button(wrapper, 'Reveal').trigger('click')
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { currentQuest: { voteToReveal: 1 } } })
+})
+
+test('asks who it was only after a failed quest', async () => {
+  for (const [result, shown] of [['', false], ['SUCCEED', false], ['FAIL', true]]) {
+    const wrapper = await openAs(1, makeRoom({ state: 'QUEST_RESULT_REVEAL', currentQuest: { result } }))
+    expect(wrapper.text().includes('Who was it?')).toBe(shown)
+  }
 })
 
 test('the Assassin chooses among Good while the others wait', async () => {
@@ -313,6 +351,7 @@ test('the Assassin chooses among Good while the others wait', async () => {
   expect(socket.emit).toHaveBeenLastCalledWith('room-updated', { game: { currentQuest: { merlinIdToPropose: '0' } } })
 
   wrapper = await openAs(0, makeRoom({ state: 'MERLIN_ID' }), { players })
+  expect(wrapper.text()).toContain('Dan and Eve are Evil')
   expect(wrapper.text()).toContain('Dan is the Assassin')
 })
 
@@ -392,11 +431,12 @@ test('a name can only be used once', async () => {
 test('the game goes on without a player who left', async () => {
   const wrapper = await openAs(0, makeRoom({ state: 'QUEST_PROPOSING' }, { disconnectedPlayerIds: ['1'] }))
   expect(wrapper.text()).toContain('Bob has lost the connection')
-  expect(wrapper.text()).toContain('Select 2 players')
+  expect(wrapper.text()).toContain('select 2 players')
   expect(button(wrapper, 'Allow')).toBeUndefined()
   expect(sheet(wrapper, 'Missing players').attributes('open')).toBeUndefined()
   await button(wrapper, 'Bob has lost').trigger('click')
   expect(sheet(wrapper, 'Missing players').attributes('open')).toBeDefined()
+  expect(sheet(wrapper, 'Missing players').text()).toContain('enter the code r1')
   await button(wrapper, 'Copy link').trigger('click')
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
   await button(wrapper, 'Back to the lobby').trigger('click')

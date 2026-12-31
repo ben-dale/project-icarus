@@ -89,6 +89,7 @@ const proposals = [
 
 const waitingText = "Waiting for Ben and Sam.";
 const room = {
+  id: "BKRTMZ",
   ownerId: "111",
   game: { settings: { percivalEnabled, morganaEnabled: false, oberonEnabled: false, questLogEnabled: true } }
 };
@@ -186,7 +187,7 @@ export default {
         VoteHistory: { props: { proposals, players } },
         Waiting: { props: { title: "Waiting", lines: ["waiting", "here is another line"], players, leaderId: "111", waitingText } },
         AbsentPlayers: {
-          props: { players: players.slice(0, 2), playerId: "333", requests: [{ id: "1", playerId: "222", approvedIds: ["444"], needed: 3 }] }
+          props: { roomId: "BKRTMZ", players: players.slice(0, 2), playerId: "333", requests: [{ id: "1", playerId: "222", approvedIds: ["444"], needed: 3 }] }
         },
         SeatChooser: { props: { players: players.slice(0, 2), refusal: "denied" } },
         RoomClosed: {},

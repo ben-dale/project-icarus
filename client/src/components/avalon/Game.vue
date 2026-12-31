@@ -13,7 +13,10 @@
     <Waiting
       v-if="game.state == 'QUEST_PROPOSING' && !playerIsOrganiser"
       title="Choosing a team"
-      :lines="['There are up to five quests. The leader proposes a team, and the next player becomes the leader after every quest and every rejected team.', currentOrganiser.name + ' is the current leader and is choosing a team for Quest ' + game.currentQuest.id + '.']"
+      :lines="[
+        `${currentOrganiser.name} leads Quest ${game.currentQuest.id} and is choosing ${game.currentQuest.requiredPlayers} players.`,
+        'Say who you trust, and who you don\'t.'
+      ]"
       :players="players"
       :leaderId="currentOrganiser.id"
       :waitingText="waitingText"
@@ -22,8 +25,8 @@
       v-if="game.state == 'QUEST_PROPOSING' && playerIsOrganiser"
       title="Choose a team"
       :body="[
-        'You are the leader and propose a team for Quest ' + game.currentQuest.id + '. Everyone then votes on your proposal. If it is rejected, the next player becomes the leader.',
-        'Select ' + game.currentQuest.requiredPlayers + ' players to send on Quest ' + game.currentQuest.id + '.'
+        `You lead Quest ${game.currentQuest.id}. Talk it over, then select ${game.currentQuest.requiredPlayers} players.`,
+        'Everyone votes on your team. If it is rejected, the next player leads.'
       ]"
       :players="players"
       :leaderId="currentOrganiser.id"
@@ -56,7 +59,7 @@
     <Waiting
       v-if="game.state == 'QUEST_STARTED' && !game.currentQuest.proposedPlayerIds.includes(playerId)"
       title="On the quest"
-      :lines="['The quest is underway!', 'The result will be revealed when everyone on the quest has made their choice.']"
+      :lines="[`The team is choosing in secret. ${currentOrganiser.name} then reveals the votes one by one.`]"
       :players="proposedTeam"
       showReady
       :waitingText="waitingText"
@@ -85,8 +88,8 @@
       v-if="game.state == 'MERLIN_ID' && role == 'ASSASSIN'"
       title="Who is Merlin?"
       :body="[
-        'Good has completed three quests. The Evil players have been revealed to everyone and may now openly discuss who Merlin is.',
-        'Choose who you believe Merlin is. If you are right, Evil wins.'
+        'Good completed three quests, but Evil can still win. Discuss openly with the other Evil players.',
+        'Choose who you think is Merlin.'
       ]"
       :players="players.filter(p => p.team === 'GOOD')"
       :proposedPlayerIds="game.currentQuest.proposedPlayerIds"
@@ -99,7 +102,11 @@
     <Waiting
       v-if="game.state == 'MERLIN_ID' && role != 'ASSASSIN'"
       title="Who is Merlin?"
-      :lines="[evilPlayers.map(p => p.name).join(', ') + ' are Evil and may now openly discuss who they believe Merlin is.', players.find(p => p.role == 'ASSASSIN').name + ' is the Assassin and chooses one player. If that player is Merlin, Evil wins. The result is shown right after.']"
+      :lines="[
+        `${joinNames(evilPlayers.map(p => p.name))} are Evil and may now openly discuss who Merlin is.`,
+        `${players.find(p => p.role == 'ASSASSIN').name} is the Assassin and chooses. If it is Merlin, Evil wins.`,
+        'Good players: don\'t give Merlin away.'
+      ]"
       :players="evilPlayers"
       :waitingText="waitingText"
     />
@@ -252,6 +259,7 @@ export default {
     }
   },
   methods: {
+    joinNames,
     getPlayerById: function(id) {
       return this.players.find(o => o.id == id);
     },

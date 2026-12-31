@@ -27,6 +27,7 @@
     >
       <AbsentPlayers
         v-if="absentPlayers.length > 0"
+        :roomId="room.id"
         :players="absentPlayers"
         :playerId="playerId"
         :requests="room.seatRequests"
@@ -57,6 +58,7 @@
     >
       <AbsentPlayers
         v-if="absentPlayers.length > 0"
+        :roomId="room.id"
         :players="absentPlayers"
         :playerId="playerId"
         :requests="room.seatRequests"

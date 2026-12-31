@@ -1,11 +1,11 @@
 <template>
   <section class="flex flex-1 flex-col gap-4">
-    <StepHeading title="Vote on the team" :lines="[`${organiser} has proposed the following team:`]" />
+    <StepHeading title="Vote on the team" :lines="[`${organiser} proposed this team. Discuss it before you vote.`]" />
     <PlayerGrid :players="team" :leaderId="leaderId" />
     <div class="grid gap-2 text-center text-sm text-muted">
-      <p class="text-base text-ivory">Do you approve or reject this proposal?</p>
-      <p>Everyone will see your vote. More than half of the players must approve, so a tie rejects the team.</p>
-      <p>Evil wins if five teams in a row are rejected. Rejected so far: {{disagreements}}.</p>
+      <p>Everyone will see your vote. A tie rejects the team.</p>
+      <p v-if="disagreements == 4" class="text-base font-bold text-ivory">If this team is rejected, Evil wins.</p>
+      <p v-else>Evil wins if five teams in a row are rejected.</p>
     </div>
     <div class="mt-auto grid grid-cols-2 gap-3">
       <ChoiceCard icon="shield" label="Approve" :selected="vote == 'APPROVE'" @click="$emit('player-approve-proposal', true)" />

@@ -9,8 +9,8 @@ export const ROLE_NAMES = {
   MINION: "a Minion of Mordred"
 };
 
-const GOOD_GOAL = "Good wins by completing three quests, unless the Assassin then identifies Merlin.";
-const EVIL_GOAL = "Evil wins if three quests fail, if five teams in a row are rejected, or if the Assassin identifies Merlin after three successful quests.";
+const GOOD_GOAL = "Good wins with three successful quests, unless the Assassin then identifies Merlin.";
+const EVIL_GOAL = "Evil wins if three quests fail, if five teams in a row are rejected, or if the Assassin identifies Merlin at the end.";
 
 // One paragraph per entry.
 export function roleLines(role, settings) {
@@ -19,7 +19,7 @@ export function roleLines(role, settings) {
     case "MERLIN":
       return [
         GOOD_GOAL,
-        "You know who is Evil. Do not make it obvious: if the Assassin works out who you are, Evil wins.",
+        "You know who is Evil. Drop hints, but don't be obvious: if the Assassin works out who you are, Evil wins.",
         !percivalEnabled
           ? "Nobody knows your identity."
           : morganaEnabled
@@ -31,29 +31,30 @@ export function roleLines(role, settings) {
         GOOD_GOAL,
         morganaEnabled
           ? "One of the players below is Merlin and the other is Morgana, who is Evil. You do not know which is which."
-          : "You know who Merlin is. Help to keep their identity secret.",
+          : "You know who Merlin is. Protect them, and don't give them away.",
         "Merlin knows who is Evil."
       ];
     case "GUARD":
       return [
         GOOD_GOAL,
-        "You do not know who anyone else is. Merlin is Good and knows who is Evil, but has to stay hidden."
+        "You do not know who anyone else is. Listen, ask questions and work out who to trust.",
+        "Merlin knows who is Evil, but has to stay hidden."
       ];
     case "OBERON":
       return [
         EVIL_GOAL,
-        "You do not know the other Evil players, and they do not know you.",
-        "Merlin knows that you are Evil. Stay undercover."
+        "You do not know the other Evil players, and they do not know you. Pretend to be Good.",
+        "Merlin knows that you are Evil."
       ];
   }
   const lines = [EVIL_GOAL];
   if (role == "ASSASSIN") {
-    lines.push("You will choose who you believe Merlin is if Good completes three quests.");
+    lines.push("If Good completes three quests, you choose who you think is Merlin. Watch for who knows too much.");
   }
   if (role == "MORGANA" && percivalEnabled) {
     lines.push("Percival sees both you and Merlin, but does not know which of you is Merlin.");
   }
-  lines.push("The Evil players below know each other. Merlin knows who is Evil too. Stay undercover.");
+  lines.push("The Evil players below know each other. Pretend to be Good.", "Merlin knows who is Evil too.");
   if (oberonEnabled) {
     lines.push("Oberon is also Evil, but you do not know who that is, and Oberon does not know you.");
   }

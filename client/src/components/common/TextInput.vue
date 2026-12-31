@@ -3,9 +3,10 @@
     <input
       v-model="name"
       type="text"
-      class="min-h-12 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base text-ivory placeholder:text-muted"
+      :class="['min-h-12 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base text-ivory placeholder:text-muted', { 'tracking-widest uppercase placeholder:tracking-normal placeholder:normal-case': code }]"
+      :autocapitalize="code ? 'characters' : undefined"
       :placeholder="placeholder"
-      aria-label="Name"
+      :aria-label="placeholder"
       autocomplete="off"
       enterkeyhint="go"
       :maxlength="length"
@@ -25,6 +26,7 @@ export default {
   props: {
     buttonText: String,
     placeholder: String,
+    code: Boolean, // shown in capitals
     length: {
       type: Number,
       default: 20

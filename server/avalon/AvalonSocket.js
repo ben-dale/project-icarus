@@ -98,7 +98,11 @@ class AvalonSocket {
       socket.emit('create-failed');
       return;
     }
-    const room = new AvalonRoom().init(newRoomId());
+    let id = newRoomId();
+    while (new AvalonRoom().load(this.store, id)) {
+      id = newRoomId(); // never take over a running game
+    }
+    const room = new AvalonRoom().init(id);
     room.save(this.store);
     socket.emit('avalon-created', room.id);
   }

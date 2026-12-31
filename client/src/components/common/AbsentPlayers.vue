@@ -19,7 +19,7 @@
           <AppButton variant="quiet" @click="answer(request, false)">Deny</AppButton>
         </div>
       </div>
-      <p class="mb-4">They come back by opening the game again. On another device they open the link, and you then allow it.</p>
+      <p class="mb-4">They can open the game again to come back. On another device, they open the link or enter the code <b class="tracking-widest">{{roomId}}</b>, and you then allow it.</p>
       <div class="grid gap-3">
         <CopyLinkButton label="Copy link" />
         <ConfirmButton
@@ -46,6 +46,7 @@ export default {
   name: "AbsentPlayers",
   components: { AppButton, BottomSheet, ConfirmButton, CopyLinkButton },
   props: {
+    roomId: String,
     players: Array,
     playerId: String, // of the player who is looking
     requests: Array

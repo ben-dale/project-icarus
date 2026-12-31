@@ -47,7 +47,7 @@ export default {
       return this.vote || this.selected;
     },
     lines() {
-      const lines = ["How would you like to proceed? Your vote will be kept anonymous."];
+      const lines = ["Choose in secret. Nobody will see who chose what."];
       if (this.sabotagesToFail > 1) {
         lines.push("This quest only fails with two Sabotages.");
       }

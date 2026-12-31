@@ -9,8 +9,22 @@
             : 'The game will begin when all players are ready.'
         ]"
       />
+      <AppCard class="text-center">
+        <p class="text-sm text-muted">Game code</p>
+        <p class="mb-3 text-4xl font-semibold tracking-widest select-all">{{room.id}}</p>
+        <CopyLinkButton label="Share link" />
+      </AppCard>
       <PlayerGrid :players="players" showReady />
-      <CopyLinkButton label="Share" />
+
+      <AppCard title="How it works">
+        <p class="mb-3 font-semibold">Avalon is a game of trust and deception. Talking is how you play it.</p>
+        <ul class="mb-3 grid list-disc gap-2 pl-5 marker:text-gold">
+          <li>Most of you are Good. A few are secretly Evil.</li>
+          <li>Good needs three successful quests. Evil tries to sabotage them without being caught.</li>
+          <li>Discuss everything: ask, accuse, defend. You may lie about your role, but never show your screen.</li>
+        </ul>
+        <p class="text-sm text-muted">You get your secret role next. Every step is explained as you go.</p>
+      </AppCard>
 
       <AppCard v-if="isRoomOwner" title="Roles">
         <div class="grid gap-2">
@@ -40,11 +54,6 @@
         </div>
       </AppCard>
 
-      <div class="grid gap-2 text-center text-sm text-muted">
-        <p>Instructions and explanations are provided to you during the game.</p>
-        <p>The next screen will reveal which team you are in and which role you will play.</p>
-        <p>You may wish to keep your role and team to yourself.</p>
-      </div>
       <ActionBar>
         <ReadyButton :isPlayerReady="isPlayerReady" @player-ready="$emit('player-ready')" @player-not-ready="$emit('player-not-ready')" />
       </ActionBar>

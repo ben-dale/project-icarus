@@ -27,6 +27,7 @@
       <GameIcon :name="questResult == 'FAIL' ? 'dagger' : 'chalice'" />
       The quest has {{questResult == 'FAIL' ? 'failed' : 'succeeded'}}.
     </p>
+    <p v-if="questResult == 'FAIL'" class="text-center">Only Evil can sabotage. Who was it?</p>
     <ActionBar
       :label="playerIsOrganiser ? 'Continue' : ''"
       :disabled="!questResult"
@@ -57,8 +58,8 @@ export default {
     lines() {
       const lines = [
         this.playerIsOrganiser
-          ? "You are revealing the results of the quest to everyone."
-          : `${this.organiserName} is revealing the results of the quest...`
+          ? "Reveal the votes one by one."
+          : `${this.organiserName} is revealing the votes.`
       ];
       if (this.sabotagesToFail > 1) {
         lines.push("This quest only fails with two Sabotages.");
