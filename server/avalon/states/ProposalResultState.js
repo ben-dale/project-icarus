@@ -3,7 +3,7 @@ class ProposalResult {
     this.avalon = avalon;
   }
 
-  start(redisClient, io, allPlayers, roomId) {
+  start(store, allPlayers) {
     this.avalon.screen = 'GAME';
     this.avalon.state = 'QUEST_PROPOSAL_RESULT';
 
@@ -15,7 +15,7 @@ class ProposalResult {
       this.avalon.questLogs[indexOfCurrentQuestLog].playerIds = this.avalon.currentQuest.proposedPlayerIds.slice();
     }
 
-    allPlayers.resetReadyStatuses().storeInRedis(redisClient).emitToAllWithVote(io, roomId);
+    allPlayers.resetReadyStatuses().save(store);
   }
 }
 

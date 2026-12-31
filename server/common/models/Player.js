@@ -1,14 +1,14 @@
 class Player {
 
-  storeInRedis(redisClient) {
-    redisClient.set(this.id, JSON.stringify(this));
-    redisClient.expire(this.id, 43200); // Expires after 12 hours
-  }
-
   withReady(ready) {
     const copy = this.copy();
     copy.ready = ready;
     return copy;
+  }
+
+  save(store) {
+    store.set('player', this.id, this.roomId, this);
+    return this;
   }
 
 }

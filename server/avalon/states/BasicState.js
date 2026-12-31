@@ -10,8 +10,8 @@ class BasicState {
     return this;
   }
 
-  resetPlayersAndEmit(redisClient, io, allPlayers, roomId) {
-    allPlayers.resetReadyStatuses().resetVotes().storeInRedis(redisClient).emitToAll(io, roomId);
+  resetPlayers(store, allPlayers) {
+    allPlayers.resetReadyStatuses().resetVotes().save(store);
   }
 }
 

@@ -1,0 +1,50 @@
+const http = require('node:http');
+const path = require('node:path');
+const express = require('express');
+const { Server } = require('socket.io');
+const Store = require('./common/Store');
+const AvalonSocket = require('./avalon/AvalonSocket');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Builds the whole application without listening yet. Rooms live in this one
+ * process, so only ever run a single instance per database.
+ */
+function createServer({ dbPath, graceMs } = {}) {
+  const store = new Store(dbPath);
+  store.purge();
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.get('/healthz', (req, res) => {
+    store.get('room', '');
+    res.type('text').send('ok');
+  });
+  app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use(express.static(PUBLIC_DIR));
+  // Any other address is a page of the client, such as /avalon/1a2b3c4d.
+  app.get('/{*page}', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+
+  const server = http.createServer(app);
+  const io = new Server(server, { serveClient: false, maxHttpBufferSize: 10_000 });
+  const avalon = new AvalonSocket(io, store, { graceMs });
+  io.on('connection', (socket) => avalon.registerListeners(socket));
+
+  const purge = setInterval(() => store.purge(), HOUR_MS);
+  purge.unref();
+
+  return {
+    server,
+    store,
+    async close() {
+      clearInterval(purge);
+      await io.close(); // also closes the HTTP server
+      avalon.close();
+      store.close();
+    }
+  };
+}
+
+module.exports = createServer;

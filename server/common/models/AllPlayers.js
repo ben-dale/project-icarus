@@ -30,10 +30,6 @@ class AllPlayers {
     return this.players.filter(p => !p.ready).length == 0;
   }
 
-  reconnectPlayer(oldPlayerId, newPlayerId) {
-    return new AllPlayers().init(this.players.map(p => p.reconnect(oldPlayerId, newPlayerId)));
-  }
-
   resetReadyStatuses() {
     let alteredPlayers = this.players.map(p => p.copy().withReady(false));
     return new AllPlayers().init(alteredPlayers);
@@ -44,63 +40,13 @@ class AllPlayers {
     return new AllPlayers().init(alteredPlayers);
   }
 
-  storeInRedis(redisClient) {
-    this.players.forEach(p => p.storeInRedis(redisClient));
+  save(store) {
+    this.players.forEach(p => p.save(store));
     return this;
   }
 
-  getFromRedis(redisClient, ids, onSuccess, onError) {
-    redisClient.mget(ids, (error, resultSet) => {
-      if (error) {
-        onError();
-      } else {
-        const players = [];
-        for (let i = 0; i < resultSet.length; i++) {
-          players.push(new AvalonPlayer().fromRawObject(JSON.parse(resultSet[i])))
-        }
-        onSuccess(new AllPlayers().init(players));
-      }
-    });
-  }
-
-  emitToAll(io, roomId) {
-    this.players.forEach(p => p.emitAssignmentInformation(io));
-    const playersToEmit = this.players.map(p => {
-      const copy = p.copy();
-      delete copy.roomId;
-      delete copy.team;
-      delete copy.role;
-      delete copy.vote;
-      delete copy.metadata;
-      return copy;
-    });
-    io.in(roomId).emit('players-updated', playersToEmit);
-    return this;
-  }
-
-  emitToAllWithVote(io, roomId) {
-    const playersToEmit = this.players.map(p => {
-      const copy = p.copy();
-      delete copy.roomId;
-      delete copy.team;
-      delete copy.role;
-      delete copy.metadata;
-      return copy;
-    });
-    io.in(roomId).emit('players-updated', playersToEmit);
-    return this;
-  }
-
-  emitToAllWithTeamAndRole(io, roomId) {
-    const playersToEmit = this.players.map(p => {
-      const copy = p.copy();
-      delete copy.roomId;
-      delete copy.metadata;
-      delete copy.vote;
-      return copy;
-    });
-    io.in(roomId).emit('players-updated', playersToEmit);
-    return this;
+  load(store, ids) {
+    return new AllPlayers().init(ids.map(id => new AvalonPlayer().load(store, id)));
   }
 
   shuffle() {

@@ -11,6 +11,7 @@ class AvalonPlayer extends Player {
     this.team = '';
     this.role = '';
     this.metadata = [];
+    this.token = '';
     return this;
   }
 
@@ -23,6 +24,7 @@ class AvalonPlayer extends Player {
     this.team = obj.team;
     this.role = obj.role;
     this.metadata = obj.metadata.slice();
+    this.token = obj.token;
     return this;
   }
 
@@ -36,13 +38,7 @@ class AvalonPlayer extends Player {
     copy.team = this.team;
     copy.role = this.role;
     copy.metadata = this.metadata.slice();
-    return copy;
-  }
-
-  reconnect(oldPlayerId, newPlayerId) {
-    const copy = this.copy();
-    copy.id = this.id == oldPlayerId ? newPlayerId : this.id;
-    copy.metadata = this.metadata.slice().map(pid => pid == oldPlayerId ? newPlayerId : pid);
+    copy.token = this.token;
     return copy;
   }
 
@@ -82,31 +78,16 @@ class AvalonPlayer extends Player {
     return copy;
   }
 
-  getFromRedis(redisClient, id, onSuccess, onError) {
-    redisClient.get(id, (error, result) => {
-      if (error || !result) {
-        onError();
-      } else {
-        onSuccess(new AvalonPlayer().fromRawObject(JSON.parse(result)));
-      }
-    });
+  withToken(token) {
+    const copy = this.copy();
+    copy.token = token;
+    return copy;
   }
 
-  emitToAll(io) {
-    const copy = this.copy();
-    delete copy.team;
-    delete copy.role;
-    delete copy.vote;
-    delete copy.metadata;
-    delete copy.roomId;
-    io.in(this.roomId).emit('player-updated', copy);
-  }
-
-  // rename to player-updated-full or something
-  emitAssignmentInformation(io) {
-    const copy = this.copy();
-    delete copy.roomId;
-    io.to(this.id).emit('player-assigned', copy);
+  // Returns the stored player, or null.
+  load(store, id) {
+    const obj = store.get('player', id);
+    return obj ? new AvalonPlayer().fromRawObject(obj) : null;
   }
 
 }

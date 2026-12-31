@@ -3,16 +3,14 @@ const QuestLog = require('../models/QuestLog');
 const Avalon = require('../models/Avalon');
 const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
 const AllPlayers = require('../../common/models/AllPlayers');
-const MockIo = require('../../mocks/MockIo');
-const MockRedisClient = require('../../mocks/MockRedisClient');
+const MockStore = require('../../mocks/MockStore');
 
 test('start with rejected proposal', () => {
   // Given
   const avalon = new Avalon().init();
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withProposalApproved(false),
     new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withProposalApproved(false),
@@ -23,24 +21,19 @@ test('start with rejected proposal', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  new ProposalResult(avalon).start(redisClient, io, allPlayers, roomId);
+  new ProposalResult(avalon).start(store, allPlayers);
 
   // Then
   expect(avalon.screen).toBe('GAME');
   expect(avalon.state).toBe('QUEST_PROPOSAL_RESULT');
   expect(avalon.currentQuest.proposalAccepted).toBe(false);
 
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
-
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(5);
-  new AvalonPlayer().getFromRedis(redisClient, '1', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '2', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '3', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '4', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '5', (p) => { expect(p.ready).toBe(false) });
+  expect(store.playerCount()).toBe(5);
+  expect(new AvalonPlayer().load(store, '1').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '2').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '3').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '4').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '5').ready).toBe(false);
 });
 
 test('start with approved proposal', () => {
@@ -50,8 +43,7 @@ test('start with approved proposal', () => {
   avalon.currentQuest.proposedPlayerIds = ['4', '5'];
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId).withReady(true).withProposalApproved(true),
     new AvalonPlayer().init('2', 'player2', roomId).withReady(true).withProposalApproved(true),
@@ -62,7 +54,7 @@ test('start with approved proposal', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  new ProposalResult(avalon).start(redisClient, io, allPlayers, roomId);
+  new ProposalResult(avalon).start(store, allPlayers);
 
   // Then
   expect(avalon.screen).toBe('GAME');
@@ -70,16 +62,12 @@ test('start with approved proposal', () => {
   expect(avalon.currentQuest.proposalAccepted).toBe(true);
   expect(avalon.questLogs[0].playerIds).toStrictEqual(['4', '5']);
 
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
-  expect(redisClient.keyCount()).toBe(5);
+  expect(store.playerCount()).toBe(5);
 
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(5);
-  new AvalonPlayer().getFromRedis(redisClient, '1', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '2', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '3', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '4', (p) => { expect(p.ready).toBe(false) });
-  new AvalonPlayer().getFromRedis(redisClient, '5', (p) => { expect(p.ready).toBe(false) });
+  expect(store.playerCount()).toBe(5);
+  expect(new AvalonPlayer().load(store, '1').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '2').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '3').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '4').ready).toBe(false);
+  expect(new AvalonPlayer().load(store, '5').ready).toBe(false);
 });

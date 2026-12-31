@@ -45,57 +45,94 @@ class Avalon {
   }
 
   // TODO remove mutation from this and have each block return new instance of Avalon
-  // I don't think this should have access to redisClient? Maybe, maybe not.
-  next(redisClient, io, allPlayers, roomId) {
+  next(store, allPlayers) {
     if ((this.screen == 'LOBBY' || (this.screen == 'GAME' && this.state == 'GAME_OVER'))) {
-      console.log('starting role reveal...');
-      return new RoleRevealState(this).start(redisClient, io, allPlayers, roomId);
+      return new RoleRevealState(this).start(store, allPlayers);
     } else if (this.screen == 'ROLE_REVEAL') {
-      console.log('starting game...');
       const copy = this.copy();
-      new BasicState(copy, 'GAME', 'QUEST_PROPOSING').resetPlayersAndEmit(redisClient, io, allPlayers, roomId);
+      new BasicState(copy, 'GAME', 'QUEST_PROPOSING').resetPlayers(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_PROPOSING' && this.currentQuest.proposedPlayerIds.length == this.currentQuest.requiredPlayers) {
-      console.log('starting proposal vote...');
       const copy = this.copy();
-      new BasicState(copy, 'GAME', 'QUEST_PROPOSAL').resetPlayersAndEmit(redisClient, io, allPlayers, roomId);
+      new BasicState(copy, 'GAME', 'QUEST_PROPOSAL').resetPlayers(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_PROPOSAL') {
-      console.log('starting proposal result...');
       const copy = this.copy();
-      new ProposalResultState(copy).start(redisClient, io, allPlayers, roomId);
+      new ProposalResultState(copy).start(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_PROPOSAL_RESULT' && this.currentQuest.proposalAccepted) {
-      console.log('starting quest...');
       const copy = this.copy();
-      new BasicState(copy, 'GAME', 'QUEST_STARTED').resetPlayersAndEmit(redisClient, io, allPlayers, roomId);
+      new BasicState(copy, 'GAME', 'QUEST_STARTED').resetPlayers(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_PROPOSAL_RESULT' && !this.currentQuest.proposalAccepted) {
-      console.log('restarting quest...');
       const copy = this.copy();
-      new RestartQuestState(copy).start(redisClient, io, allPlayers, roomId);
+      new RestartQuestState(copy).start(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_STARTED' && this.allPlayersHaveVotedOnQuestResult(allPlayers)) {
-      console.log('starting quest result reveal...');
       const copy = this.copy();
-      new QuestResultRevealState(copy).start(redisClient, io, allPlayers, roomId);
+      new QuestResultRevealState(copy).start(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'QUEST_RESULT_REVEAL' && this.allQuestVotesAreRevealed()) {
-      console.log('starting next quest...');
       const copy = this.copy();
-      new NextQuestState(copy).start(redisClient, io, allPlayers, roomId);
+      new NextQuestState(copy).start(store, allPlayers);
       return copy;
     } else if (this.screen == 'GAME' && this.state == 'MERLIN_ID' && this.currentQuest.proposedPlayerIds.length == 1) {
-      console.log('starting game over...');
       const copy = this.copy();
       if (allPlayers.players.find(p => p.role == 'MERLIN' && p.id == this.currentQuest.proposedPlayerIds[0])) {
         new BasicState(copy, 'GAME', 'GAME_OVER').withResult('EVIL');
       } else {
         new BasicState(copy, 'GAME', 'GAME_OVER').withResult('GOOD');
       }
-      allPlayers.resetReadyStatuses().storeInRedis(redisClient).emitToAllWithTeamAndRole(io, roomId);
+      allPlayers.resetReadyStatuses().save(store);
       return copy;
     }
+    return this;
+  }
+
+  // Whether a player has done what this step needs from them.
+  canBeReady(player) {
+    if (this.screen != 'GAME') {
+      return true;
+    }
+    switch (this.state) {
+      case 'QUEST_PROPOSING':
+        return player.id != this.currentQuest.organiserId || this.currentQuest.proposedPlayerIds.length == this.currentQuest.requiredPlayers;
+      case 'QUEST_PROPOSAL':
+        return player.vote != '';
+      case 'QUEST_STARTED':
+        return player.vote != '' || !this.currentQuest.hasProposedPlayerId(player.id);
+      case 'QUEST_RESULT_REVEAL':
+        return this.allQuestVotesAreRevealed();
+      case 'MERLIN_ID':
+        return player.role != 'ASSASSIN' || this.currentQuest.proposedPlayerIds.length == 1;
+      default:
+        return true;
+    }
+  }
+
+  // Decisions are final while a player is marked as ready.
+  isAwaiting(state, player) {
+    return this.screen == 'GAME' && this.state == state && !player.ready;
+  }
+
+  canProposeTeam(player) {
+    return this.isAwaiting('QUEST_PROPOSING', player) && player.id == this.currentQuest.organiserId;
+  }
+
+  canVoteOnProposal(player) {
+    return this.isAwaiting('QUEST_PROPOSAL', player);
+  }
+
+  canVoteOnQuest(player) {
+    return this.isAwaiting('QUEST_STARTED', player) && this.currentQuest.hasProposedPlayerId(player.id);
+  }
+
+  canRevealVotes(player) {
+    return this.isAwaiting('QUEST_RESULT_REVEAL', player) && player.id == this.currentQuest.organiserId;
+  }
+
+  canChooseMerlin(player) {
+    return this.isAwaiting('MERLIN_ID', player) && player.role == 'ASSASSIN';
   }
 
   revealVote(index) {

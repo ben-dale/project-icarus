@@ -6,7 +6,7 @@ class NextQuest {
     this.avalon = avalon;
   }
 
-  start(redisClient, io, allPlayers, roomId) {
+  start(store, allPlayers) {
     const questFailCount = this.avalon.questLogs.filter(ql => ql.result == 'FAIL').length;
     const questSucceedCount = this.avalon.questLogs.filter(ql => ql.result == 'SUCCEED').length;
     if (questSucceedCount >= 3) {
@@ -15,8 +15,7 @@ class NextQuest {
       this.avalon.currentQuest.proposedPlayerIds = [];
 
       const updatedAllPlayers = allPlayers.resetReadyStatuses().resetVotes();
-      updatedAllPlayers.storeInRedis(redisClient);
-      updatedAllPlayers.emitToAllWithTeamAndRole(io, roomId);
+      updatedAllPlayers.save(store);
       return;
     }
 
@@ -25,8 +24,7 @@ class NextQuest {
       this.avalon.state = 'GAME_OVER';
       this.avalon.result = 'EVIL';
       const updatedAllPlayers = allPlayers.resetReadyStatuses().resetVotes();
-      updatedAllPlayers.storeInRedis(redisClient);
-      updatedAllPlayers.emitToAllWithTeamAndRole(io, roomId);
+      updatedAllPlayers.save(store);
       return;
     }
 
@@ -44,8 +42,7 @@ class NextQuest {
     this.avalon.currentQuest = this.avalon.currentQuest.startNextQuest(nextOrganiser.id, avalonRules.numberOfPlayersRequiredForQuest(this.avalon.currentQuest.id));
 
     const updatedAllPlayers = allPlayers.resetReadyStatuses().resetVotes();
-    updatedAllPlayers.storeInRedis(redisClient);
-    updatedAllPlayers.emitToAll(io, roomId);
+    updatedAllPlayers.save(store);
   }
 
 }

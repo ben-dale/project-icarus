@@ -2,16 +2,14 @@ const RoleReveal = require('./RoleRevealState');
 const Avalon = require('../models/Avalon');
 const AvalonPlayer = require('../models/AvalonPlayer');
 const AllPlayers = require('../../common/models/AllPlayers');
-const MockIo = require('../../mocks/MockIo');
-const MockRedisClient = require('../../mocks/MockRedisClient');
+const MockStore = require('../../mocks/MockStore');
 
 test('start', () => {
   // Given
   const avalon = new Avalon().init();
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId),
     new AvalonPlayer().init('2', 'player2', roomId),
@@ -22,7 +20,7 @@ test('start', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  const result = new RoleReveal(avalon).start(redisClient, io, allPlayers, roomId);
+  const result = new RoleReveal(avalon).start(store, allPlayers);
 
   // Then
   expect(result.questLogs.length).toBe(5);
@@ -45,28 +43,22 @@ test('start', () => {
   expect(result.currentQuest.votes).toStrictEqual([]);
   expect(result.currentQuest.result).toBe('');
 
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
-  expect(io.messageHistory.filter(mh => mh == 'player-assigned').length).toBe(5);
+  expect(store.players(p => p.role == 'MERLIN')[0].metadata.length).toBe(2);
+  store.players(p => p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
 
-  expect(io.objHistory.find(p => p.role && p.role == 'MERLIN').metadata.length).toBe(2);
-  io.objHistory.filter(p => p.role && p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
+  expect(store.players(p => p.role == 'ASSASSIN')[0].metadata.length).toBe(2);
+  store.players(p => p.role == 'MINION').forEach(p => expect(p.metadata).toBeDefined());
 
-  expect(io.objHistory.find(p => p.role && p.role == 'ASSASSIN').metadata.length).toBe(2);
-  io.objHistory.filter(p => p.role && p.role == 'MINION').forEach(p => expect(p.metadata).toBeDefined());
-
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(5);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'GOOD').length).toBe(3);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'EVIL').length).toBe(2);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MERLIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'ASSASSIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'PERCIVAL').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MORGANA').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'GUARD').length).toBe(2);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MINION').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'OBERON').length).toBe(0);
+  expect(store.playerCount()).toBe(5);
+  expect(store.players(p => p.team == 'GOOD').length).toBe(3);
+  expect(store.players(p => p.team == 'EVIL').length).toBe(2);
+  expect(store.players(p => p.role == 'MERLIN').length).toBe(1);
+  expect(store.players(p => p.role == 'ASSASSIN').length).toBe(1);
+  expect(store.players(p => p.role == 'PERCIVAL').length).toBe(0);
+  expect(store.players(p => p.role == 'MORGANA').length).toBe(0);
+  expect(store.players(p => p.role == 'GUARD').length).toBe(2);
+  expect(store.players(p => p.role == 'MINION').length).toBe(1);
+  expect(store.players(p => p.role == 'OBERON').length).toBe(0);
 });
 
 test('start with percival and morgana', () => {
@@ -76,8 +68,7 @@ test('start with percival and morgana', () => {
   avalon.settings = avalon.settings.withPercivalEnabled(true);
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId),
     new AvalonPlayer().init('2', 'player2', roomId),
@@ -88,7 +79,7 @@ test('start with percival and morgana', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  const result = new RoleReveal(avalon).start(redisClient, io, allPlayers, roomId);
+  const result = new RoleReveal(avalon).start(store, allPlayers);
 
   // Then
   expect(result.questLogs.length).toBe(5);
@@ -111,31 +102,24 @@ test('start with percival and morgana', () => {
   expect(result.currentQuest.votes).toStrictEqual([]);
   expect(result.currentQuest.result).toBe('');
 
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
-  expect(io.messageHistory.filter(mh => mh == 'player-assigned').length).toBe(5);
+  expect(store.players(p => p.role == 'MERLIN')[0].metadata.length).toBe(2);
+  expect(store.players(p => p.role == 'PERCIVAL')[0].metadata.length).toBe(2);
+  store.players(p => p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
 
-  expect(io.objHistory.find(p => p.role && p.role == 'MERLIN').metadata.length).toBe(2);
-  expect(io.objHistory.find(p => p.role && p.role == 'PERCIVAL').metadata.length).toBe(2);
-  io.objHistory.filter(p => p.role && p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
+  expect(store.players(p => p.role == 'ASSASSIN')[0].metadata.length).toBe(2);
+  expect(store.players(p => p.role == 'MORGANA')[0].metadata.length).toBe(2);
 
-  expect(io.objHistory.find(p => p.role && p.role == 'ASSASSIN').metadata.length).toBe(2);
-  expect(io.objHistory.find(p => p.role && p.role == 'MORGANA').metadata.length).toBe(2);
-
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(5);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'GOOD').length).toBe(3);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'EVIL').length).toBe(2);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MERLIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'ASSASSIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'PERCIVAL').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MORGANA').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'GUARD').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MINION').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'OBERON').length).toBe(0);
+  expect(store.playerCount()).toBe(5);
+  expect(store.players(p => p.team == 'GOOD').length).toBe(3);
+  expect(store.players(p => p.team == 'EVIL').length).toBe(2);
+  expect(store.players(p => p.role == 'MERLIN').length).toBe(1);
+  expect(store.players(p => p.role == 'ASSASSIN').length).toBe(1);
+  expect(store.players(p => p.role == 'PERCIVAL').length).toBe(1);
+  expect(store.players(p => p.role == 'MORGANA').length).toBe(1);
+  expect(store.players(p => p.role == 'GUARD').length).toBe(1);
+  expect(store.players(p => p.role == 'MINION').length).toBe(0);
+  expect(store.players(p => p.role == 'OBERON').length).toBe(0);
 });
-
 
 test('start with percival and oberon', () => {
   // Given
@@ -144,8 +128,7 @@ test('start with percival and oberon', () => {
   avalon.settings = avalon.settings.withPercivalEnabled(true);
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId),
     new AvalonPlayer().init('2', 'player2', roomId),
@@ -156,7 +139,7 @@ test('start with percival and oberon', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  const result = new RoleReveal(avalon).start(redisClient, io, allPlayers, roomId);
+  const result = new RoleReveal(avalon).start(store, allPlayers);
 
   // Then
   expect(result.questLogs.length).toBe(5);
@@ -178,31 +161,25 @@ test('start with percival and oberon', () => {
   expect(result.currentQuest.proposalAccepted).toBe(false);
   expect(result.currentQuest.votes).toStrictEqual([]);
   expect(result.currentQuest.result).toBe('');
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
-  expect(io.messageHistory.filter(mh => mh == 'player-assigned').length).toBe(5);
 
-  expect(io.objHistory.find(p => p.role && p.role == 'MERLIN').metadata.length).toBe(2);
-  expect(io.objHistory.find(p => p.role && p.role == 'PERCIVAL').metadata.length).toBe(1);
-  io.objHistory.filter(p => p.role && p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
+  expect(store.players(p => p.role == 'MERLIN')[0].metadata.length).toBe(2);
+  expect(store.players(p => p.role == 'PERCIVAL')[0].metadata.length).toBe(1);
+  store.players(p => p.role == 'GUARD').forEach(p => expect(p.metadata.length).toBe(0));
 
-  expect(io.objHistory.find(p => p.role && p.role == 'ASSASSIN').metadata.length).toBe(1);
-  expect(io.objHistory.find(p => p.role && p.role == 'OBERON').metadata.length).toBe(2);
+  expect(store.players(p => p.role == 'ASSASSIN')[0].metadata.length).toBe(1);
+  expect(store.players(p => p.role == 'OBERON')[0].metadata.length).toBe(2);
 
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(5);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'GOOD').length).toBe(3);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'EVIL').length).toBe(2);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MERLIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'ASSASSIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'PERCIVAL').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MORGANA').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'GUARD').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MINION').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'OBERON').length).toBe(1);
+  expect(store.playerCount()).toBe(5);
+  expect(store.players(p => p.team == 'GOOD').length).toBe(3);
+  expect(store.players(p => p.team == 'EVIL').length).toBe(2);
+  expect(store.players(p => p.role == 'MERLIN').length).toBe(1);
+  expect(store.players(p => p.role == 'ASSASSIN').length).toBe(1);
+  expect(store.players(p => p.role == 'PERCIVAL').length).toBe(1);
+  expect(store.players(p => p.role == 'MORGANA').length).toBe(0);
+  expect(store.players(p => p.role == 'GUARD').length).toBe(1);
+  expect(store.players(p => p.role == 'MINION').length).toBe(0);
+  expect(store.players(p => p.role == 'OBERON').length).toBe(1);
 });
-
 
 test('start with percival, morgana and oberon', () => {
   // Given
@@ -212,8 +189,7 @@ test('start with percival, morgana and oberon', () => {
   avalon.settings = avalon.settings.withOberonEnabled(true);
 
   const roomId = 'roomId';
-  const redisClient = new MockRedisClient();
-  const io = new MockIo();
+  const store = new MockStore();
   const players = [
     new AvalonPlayer().init('1', 'player1', roomId),
     new AvalonPlayer().init('2', 'player2', roomId),
@@ -226,7 +202,7 @@ test('start with percival, morgana and oberon', () => {
   const allPlayers = new AllPlayers().init(players);
 
   // When
-  const result = new RoleReveal(avalon).start(redisClient, io, allPlayers, roomId);
+  const result = new RoleReveal(avalon).start(store, allPlayers);
 
   // Then
   expect(result.questLogs.length).toBe(5);
@@ -249,19 +225,14 @@ test('start with percival, morgana and oberon', () => {
   expect(result.currentQuest.votes).toStrictEqual([]);
   expect(result.currentQuest.result).toBe('');
 
-  expect(io.messageHistory).toContain('players-updated');
-  expect(io.messageHistory).toContain('player-assigned');
-  expect(io.inId).toBe(roomId);
-  expect(io.obj).toBeDefined();
-
-  expect(redisClient.keyCount()).toBe(7);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'GOOD').length).toBe(4);
-  expect(redisClient.filter(p => JSON.parse(p).team == 'EVIL').length).toBe(3);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MERLIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'ASSASSIN').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'PERCIVAL').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MORGANA').length).toBe(1);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'GUARD').length).toBe(2);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'MINION').length).toBe(0);
-  expect(redisClient.filter(p => JSON.parse(p).role == 'OBERON').length).toBe(1);
+  expect(store.playerCount()).toBe(7);
+  expect(store.players(p => p.team == 'GOOD').length).toBe(4);
+  expect(store.players(p => p.team == 'EVIL').length).toBe(3);
+  expect(store.players(p => p.role == 'MERLIN').length).toBe(1);
+  expect(store.players(p => p.role == 'ASSASSIN').length).toBe(1);
+  expect(store.players(p => p.role == 'PERCIVAL').length).toBe(1);
+  expect(store.players(p => p.role == 'MORGANA').length).toBe(1);
+  expect(store.players(p => p.role == 'GUARD').length).toBe(2);
+  expect(store.players(p => p.role == 'MINION').length).toBe(0);
+  expect(store.players(p => p.role == 'OBERON').length).toBe(1);
 });

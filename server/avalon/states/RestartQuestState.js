@@ -3,7 +3,7 @@ class RestartQuest {
     this.avalon = avalon;
   }
 
-  start(redisClient, io, allPlayers, roomId) {
+  start(store, allPlayers) {
     this.avalon.screen = 'GAME';
     this.avalon.state = 'QUEST_PROPOSING';
     const indexOfCurrentOrganiser = allPlayers.players.map(p => p.id).indexOf(this.avalon.currentQuest.organiserId);
@@ -18,7 +18,7 @@ class RestartQuest {
       this.avalon.state = 'GAME_OVER';
       this.avalon.result = 'EVIL';
     }
-    allPlayers.resetReadyStatuses().resetVotes().storeInRedis(redisClient).emitToAll(io, roomId);
+    allPlayers.resetReadyStatuses().resetVotes().save(store);
   }
 }
 

@@ -102,8 +102,8 @@ class CurrentQuest {
 
   revealVote(index) {
     const copy = this.copy();
-    if (index < copy.votes.length && index >= 0) {
-      copy.votes[index].revealed = true;
+    if (Number.isInteger(index) && index < copy.votes.length && index >= 0) {
+      copy.votes[index] = { ...copy.votes[index], revealed: true };
     }
     return copy;
   }

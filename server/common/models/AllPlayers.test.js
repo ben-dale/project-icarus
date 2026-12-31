@@ -1,7 +1,6 @@
 const AllPlayers = require('./AllPlayers');
 const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
-const MockRedisClient = require('../../mocks/MockRedisClient');
-const MockIo = require('../../mocks/MockIo')
+const MockStore = require('../../mocks/MockStore');
 
 test('returns false when all players are not ready', () => {
   let players = [new AvalonPlayer().init('111', 'Ben').withReady(false)];
@@ -13,67 +12,6 @@ test('returns true when all players are ready', () => {
   let players = [new AvalonPlayer().init('111', 'Ben').withReady(true)];
 
   expect(new AllPlayers().init(players).areReady()).toBe(true);
-});
-
-test('gets players from redis', () => {
-  let playerIds = ['111', '222'];
-
-  let redisClient = new MockRedisClient();
-  new AvalonPlayer().init('111', 'Ben').withReady(false).storeInRedis(redisClient);
-  new AvalonPlayer().init('222', 'Sam').withReady(false).storeInRedis(redisClient);
-
-  new AllPlayers().getFromRedis(redisClient, playerIds, (allPlayers) => {
-    expect(allPlayers.players.length).toBe(2);
-  }, () => { });
-
-});
-
-test('emit to all', () => {
-  const player = new AvalonPlayer().init('111', 'Ben', '5t6y');
-  const io = new MockIo();
-  const allPlayers = new AllPlayers().init([player]);
-
-  allPlayers.emitToAll(io, '39fnr9')
-
-  const expected = new AvalonPlayer();
-  expected.id = '111';
-  expected.name = 'Ben';
-  expected.ready = false;
-  expect(io.message).toBe('players-updated');
-  expect(io.obj).toStrictEqual([expected]);
-});
-
-test('emit to all with vote', () => {
-  const player = new AvalonPlayer().init('111', 'Ben', '5t6y');
-  const io = new MockIo();
-  const allPlayers = new AllPlayers().init([player]);
-
-  allPlayers.emitToAllWithVote(io, '39fnr9')
-
-  const expected = new AvalonPlayer();
-  expected.id = '111';
-  expected.name = 'Ben';
-  expected.ready = false;
-  expected.vote = '';
-  expect(io.message).toBe('players-updated');
-  expect(io.obj).toStrictEqual([expected]);
-});
-
-test('emit to all with team and role', () => {
-  const player = new AvalonPlayer().init('111', 'Ben', '5t6y');
-  const io = new MockIo();
-  const allPlayers = new AllPlayers().init([player]);
-
-  allPlayers.emitToAllWithTeamAndRole(io, '39fnr9')
-
-  const expected = new AvalonPlayer();
-  expected.id = '111';
-  expected.name = 'Ben';
-  expected.ready = false;
-  expected.team = '';
-  expected.role = '';
-  expect(io.message).toBe('players-updated');
-  expect(io.obj).toStrictEqual([expected]);
 });
 
 test('resets all player statuses', () => {
@@ -97,4 +35,11 @@ test('returns a random player id', () => {
   const allPlayers = new AllPlayers().init([player1]);
 
   expect(allPlayers.selectPlayerAtRandom().id).toBe('111')
+});
+
+test('saves and loads players in order', () => {
+  const store = new MockStore();
+  new AllPlayers().init([new AvalonPlayer().init('222', 'Sam', 'r'), new AvalonPlayer().init('111', 'Ben', 'r')]).save(store);
+
+  expect(new AllPlayers().load(store, ['222', '111']).players.map(p => p.name)).toStrictEqual(['Sam', 'Ben']);
 });

@@ -1,6 +1,5 @@
 const AvalonPlayer = require('./AvalonPlayer');
-const MockRedisClient = require('../../mocks/MockRedisClient');
-const MockIo = require('../../mocks/MockIo')
+const MockStore = require('../../mocks/MockStore');
 
 test('init creates new player', () => {
   const player = new AvalonPlayer().init('2930e', 'ben', '5t6y');
@@ -9,33 +8,6 @@ test('init creates new player', () => {
   expect(player.name).toBe('Ben');
   expect(player.vote).toBe('');
   expect(player.ready).toBe(false);
-});
-
-test('store and get from redis', () => {
-  let redisClient = new MockRedisClient();
-  const player = new AvalonPlayer().init('playerId', 'Ben', '5t6y');
-
-  player.storeInRedis(redisClient);
-
-  expect(new AvalonPlayer().getFromRedis(redisClient, 'playerId', (player) => {
-    expect(player.id).toBe('playerId');
-  }, () => { }));
-  expect(redisClient.expireKey).toBe('playerId');
-  expect(redisClient.expireTime).toBe(43200);
-});
-
-test('emit to all', () => {
-  const player = new AvalonPlayer().init('111', 'Ben', '5t6y');
-  const io = new MockIo();
-
-  player.emitToAll(io)
-
-  const expected = new AvalonPlayer();
-  expected.id = '111';
-  expected.name = 'Ben';
-  expected.ready = false;
-  expect(io.message).toBe('player-updated');
-  expect(io.obj).toStrictEqual(expected);
 });
 
 test('sets team', () => {
@@ -85,19 +57,17 @@ test('sets vote to sabotage quest for evil player', () => {
   expect(player.vote).toBe('SABOTAGE');
 });
 
-
 test('sets role', () => {
   const player = new AvalonPlayer().init('111', 'Ben', '5t6y').withRole('MERLIN');
   expect(player.role).toBe('MERLIN')
 });
 
-test('reconnects player', () => {
-  const id = '111';
-  const newId = '222';
-  const player = new AvalonPlayer().init(id, 'Ben', '5t6y').withRole('MERLIN').withMetadata(['111', '666']);
+test('saves and loads a player with their token', () => {
+  const store = new MockStore();
+  const player = new AvalonPlayer().init('playerId', 'Ben', '5t6y').withToken('secret');
 
-  const result = player.reconnect(id, newId);
+  player.save(store);
 
-  expect(result.id).toBe('222');
-  expect(result.metadata).toStrictEqual(['222', '666']);
+  expect(new AvalonPlayer().load(store, 'playerId')).toStrictEqual(player);
+  expect(new AvalonPlayer().load(store, 'unknown')).toBeNull();
 });

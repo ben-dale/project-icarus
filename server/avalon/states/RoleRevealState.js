@@ -8,7 +8,7 @@ class RoleReveal {
     this.avalon = avalon.copy();
   }
 
-  start(redisClient, io, allPlayers, roomId) {
+  start(store, allPlayers) {
     const totalPlayerCount = allPlayers.count();
     const avalonRules = new AvalonRules(totalPlayerCount);
     const goodPlayerCount = avalonRules.numberOfGoodPlayers();
@@ -66,6 +66,7 @@ class RoleReveal {
     const merlinIds = updatedAllPlayers.filter(p => p.role == 'MORGANA' || p.role == 'MERLIN').map(p => p.id);
 
     updatedAllPlayers.forEach(p => {
+      p.metadata = []; // may still hold what an earlier role knew
       if (p.role == 'MERLIN' || p.role == 'OBERON') { 
         p.metadata = evilPlayerIds.slice();
       } else if (p.team == 'EVIL') {
@@ -75,7 +76,7 @@ class RoleReveal {
       }
     });
 
-    updatedAllPlayers.storeInRedis(redisClient).emitToAll(io, roomId);
+    updatedAllPlayers.save(store);
 
     return this.avalon;
   }

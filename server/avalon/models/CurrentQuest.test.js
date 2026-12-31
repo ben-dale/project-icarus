@@ -211,6 +211,3 @@ test('starts next quest', () => {
   expect(currentQuest.votes).toStrictEqual([]);
   expect(currentQuest.result).toBe('');
 });
-
-
-

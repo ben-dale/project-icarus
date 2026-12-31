@@ -1,202 +1,272 @@
 const AvalonRoom = require('./models/AvalonRoom');
 const AvalonPlayer = require('./models/AvalonPlayer');
 const AllPlayers = require('../common/models/AllPlayers');
-const { v4: uuidv4 } = require('uuid');
+const { broadcast, visitorRoom } = require('./Broadcast');
+const { newRoomId, newPlayerId, newToken, newRejoinCode } = require('../common/ids');
 
+const isText = (value) => typeof value == 'string' && value.length > 0;
+const has = (obj, key) => obj !== null && typeof obj == 'object' && Object.hasOwn(obj, key);
+
+/**
+ * Handles the messages of all players. A seat belongs to a player id, which
+ * stays the same for the whole game, and is claimed with a secret token. Every
+ * socket of a seated player joins two socket.io rooms: the game room's id and
+ * the player's id.
+ */
 class AvalonSocket {
 
-  registerListeners(io, socket, redisClient) {
-    socket.on('player-joined', (data) => this.playerJoined(io, redisClient, socket, data));
-    socket.on('disconnect', () => this.playerDisconnected(io, redisClient, socket));
-    socket.on('player-rejoined', (data) => this.playerRejoined(io, redisClient, socket, data));
-    socket.on('player-updated', (data) => this.playerUpdated(io, redisClient, socket, data));
-    socket.on('room-updated', (data) => this.roomUpdated(io, redisClient, socket, data));
-    socket.on('init-avalon', () => {
-      let roomId = uuidv4().split("-")[0];
-      let room = new AvalonRoom().init(roomId);
-      room.storeInRedis(redisClient);
-      socket.emit('avalon-created', roomId);
-    });
-    socket.on('get-room', (data) => {
-      if (data && data.roomId) {
-        new AvalonRoom().getFromRedis(redisClient, data.roomId, (room) => {
-          socket.emit('room-updated', room);
-        }, () => { });
+  constructor(io, store, { graceMs = 30000 } = {}) {
+    this.io = io;
+    this.store = store;
+    this.graceMs = graceMs;
+    this.timers = new Map(); // by player id: when a seat in a lobby is given up
+    this.restore();
+  }
+
+  registerListeners(socket) {
+    // Handlers return the id of the room they changed. It is sent out only
+    // after the changes are saved.
+    const on = (event, handler) => socket.on(event, (data) => {
+      try {
+        const payload = data !== null && typeof data == 'object' ? data : {};
+        this.publish(this.store.transaction(() => handler.call(this, socket, payload)));
+      } catch (err) {
+        console.error(`${event} failed:`, err);
       }
-    })
+    });
+    on('init-avalon', this.createRoom);
+    on('get-room', this.enterRoom);
+    on('player-joined', this.playerJoined);
+    on('player-rejoined', this.playerRejoined);
+    on('player-updated', this.playerUpdated);
+    on('room-updated', this.roomUpdated);
+    on('disconnect', this.playerDisconnected);
   }
 
-  playerDisconnected(io, redisClient, socket) {
-    new AvalonPlayer().getFromRedis(redisClient, socket.id, (player) => {
-      new AvalonRoom().getFromRedis(redisClient, player.roomId, (room) => {
-        var updatedRoom = room.copy();
-        if (updatedRoom.game.closed) {
-          updatedRoom = updatedRoom.disconnectActivePlayer(player.id);
-        } else {
-          updatedRoom = updatedRoom.disconnectPlayer(player.id);
-        }
-
-        updatedRoom.storeInRedis(redisClient);
-        new AllPlayers().getFromRedis(redisClient, updatedRoom.playerIds, (allPlayers) => {
-          updatedRoom.emitToAll(io);
-          allPlayers.emitToAll(io, room.id);
-        }, () => { });
-      }, () => { });
-    }, () => { });
-    console.log(socket.id + ' disconnected');
-  }
-
-  playerJoined(io, redisClient, socket, data) {
-    console.log(data);
-    if (data && data.name && data.name.length > 0 && data.roomId) {
-      new AvalonRoom().getFromRedis(redisClient, data.roomId, (room) => {
-        if (!room.game.closed) {
-          console.log('player joined room ' + socket.id);
-          let player = new AvalonPlayer().init(socket.id, data.name.substring(0, 8), data.roomId);
-          player.storeInRedis(redisClient);
-          
-          const updatedRoom = room.addPlayerId(socket.id);
-          updatedRoom.storeInRedis(redisClient);
-
-          socket.join(data.roomId);
-
-          new AllPlayers().getFromRedis(redisClient, updatedRoom.playerIds, (allPlayers) => {
-            updatedRoom.emitToAll(io);
-            allPlayers.emitToAll(io, data.roomId);
-          }, () => { });
-        } else {
-          // Player is attempting to join a closed room so just emit the current room state to them for now
-          socket.emit('room-updated', room);
-        }
+  // After a restart nobody is connected yet. Browsers reconnect on their own.
+  restore() {
+    this.store.transaction(() => {
+      new AvalonRoom().loadAll(this.store).forEach(room => {
+        room.playerIds.forEach(id => { room = this.markDisconnected(room, id); });
+        room.save(this.store);
       });
+    });
+  }
+
+  close() {
+    this.timers.forEach(timer => clearTimeout(timer));
+    this.timers.clear();
+  }
+
+  publish(roomId) {
+    const room = roomId && new AvalonRoom().load(this.store, roomId);
+    if (room) {
+      broadcast(this.io, room, new AllPlayers().load(this.store, room.playerIds));
     }
   }
 
-  playerUpdated(io, redisClient, socket, data) {
-    console.log(data);
-    if (data) {
-      new AvalonPlayer().getFromRedis(redisClient, socket.id, (player) => {
-        let updatedPlayer = player.copy();
-        if (data.hasOwnProperty('ready')) {
-          updatedPlayer = updatedPlayer.withReady(data.ready);
+  createRoom(socket) {
+    const room = new AvalonRoom().init(newRoomId());
+    room.save(this.store);
+    socket.emit('avalon-created', room.id);
+  }
+
+  // Someone opened the page of a room, or their connection came back.
+  enterRoom(socket, { roomId, token }) {
+    const room = isText(roomId) ? new AvalonRoom().load(this.store, roomId) : null;
+    if (!room) {
+      socket.emit('room-missing');
+      return;
+    }
+    if (isText(token)) {
+      const player = new AllPlayers().load(this.store, room.playerIds).players.find(p => p.token === token);
+      if (player) {
+        return this.seat(socket, room, player);
+      }
+      socket.emit('unseated');
+    }
+    socket.emit('room-updated', visitorRoom(room));
+  }
+
+  playerJoined(socket, { roomId, name }) {
+    if (socket.data.playerId || !isText(roomId) || !isText(name) || name.trim() == '') {
+      return;
+    }
+    const room = new AvalonRoom().load(this.store, roomId);
+    if (!room) {
+      socket.emit('room-missing');
+      return;
+    }
+    if (room.game.closed) {
+      socket.emit('room-updated', visitorRoom(room));
+      return;
+    }
+    if (room.isFull()) {
+      socket.emit('join-failed', { reason: 'full' });
+      return;
+    }
+    const player = new AvalonPlayer().init(newPlayerId(), name.trim().substring(0, 8), room.id).withToken(newToken());
+    return this.seat(socket, room.addPlayerId(player.id), player);
+  }
+
+  // Takes over the seat of a disconnected player from another browser, using
+  // the code shown to the remaining players.
+  playerRejoined(socket, { roomId, code }) {
+    if (socket.data.playerId || !isText(roomId) || !isText(code)) {
+      return;
+    }
+    const room = new AvalonRoom().load(this.store, roomId);
+    const playerId = room && room.playerIdForCode(code.trim().toUpperCase());
+    if (!playerId) {
+      socket.emit('join-failed', { reason: 'code' });
+      return;
+    }
+    return this.seat(socket, room, new AvalonPlayer().load(this.store, playerId).withToken(newToken()));
+  }
+
+  seat(socket, room, player) {
+    clearTimeout(this.timers.get(player.id));
+    this.timers.delete(player.id);
+    player.save(this.store);
+
+    socket.data.playerId = player.id;
+    socket.data.roomId = room.id;
+    socket.join([room.id, player.id]);
+    socket.emit('seated', { playerId: player.id, token: player.token });
+    return this.advance(room.reconnectPlayer(player.id));
+  }
+
+  playerDisconnected(socket) {
+    const { playerId, roomId } = socket.data;
+    const room = roomId && new AvalonRoom().load(this.store, roomId);
+    // They may have the game open in a second tab, or be back already.
+    if (!room || !room.hasPlayerId(playerId) || this.isConnected(playerId)) {
+      return;
+    }
+    this.markDisconnected(room, playerId).save(this.store);
+    return room.id;
+  }
+
+  isConnected(playerId) {
+    return this.io.sockets.adapter.rooms.has(playerId);
+  }
+
+  // Keeps the seat. In a lobby it is given up after a while; a game waits.
+  markDisconnected(room, playerId) {
+    if (!room.game.closed && !this.timers.has(playerId)) {
+      const timer = setTimeout(() => {
+        this.timers.delete(playerId);
+        try {
+          this.publish(this.store.transaction(() => this.giveUpSeat(room.id, playerId)));
+        } catch (err) {
+          console.error('giving up a seat failed:', err);
         }
+      }, this.graceMs);
+      this.timers.set(playerId, timer);
+    }
+    return room.disconnectActivePlayer(playerId, newRejoinCode());
+  }
 
-        if (data.hasOwnProperty('approveProposal')) {
-          updatedPlayer = updatedPlayer.withProposalApproved(data.approveProposal);
-        }
+  giveUpSeat(roomId, playerId) {
+    const room = new AvalonRoom().load(this.store, roomId);
+    if (!room || room.game.closed || !room.disconnectedPlayerIds.includes(playerId)) {
+      return;
+    }
+    this.store.delete('player', playerId);
+    return this.advance(room.disconnectPlayer(playerId));
+  }
 
-        if (data.hasOwnProperty('succeedQuest')) {
-          updatedPlayer = updatedPlayer.withSucceedQuest(data.succeedQuest);
-        }
+  // Saves the room, and moves on to the next step if everyone is ready.
+  advance(room) {
+    const allPlayers = new AllPlayers().load(this.store, room.playerIds);
+    if (allPlayers.areReady() && room.hasEnoughPlayers() && room.disconnectedPlayerIds.length == 0) {
+      room = room.next(this.store, allPlayers);
+    }
+    room.save(this.store);
+    return room.id;
+  }
 
-        updatedPlayer.storeInRedis(redisClient);
-        updatedPlayer.emitToAll(io);
-        updatedPlayer.emitAssignmentInformation(io);
+  // The sender's room and player, or null while the game is paused.
+  sender(socket) {
+    const { playerId, roomId } = socket.data;
+    const room = roomId && new AvalonRoom().load(this.store, roomId);
+    const player = room && room.hasPlayerId(playerId) && new AvalonPlayer().load(this.store, playerId);
+    if (!player || (room.game.closed && room.disconnectedPlayerIds.length > 0)) {
+      return null;
+    }
+    return { room, player };
+  }
 
-        new AvalonRoom().getFromRedis(redisClient, updatedPlayer.roomId, (room) => {
-          new AllPlayers().getFromRedis(redisClient, room.playerIds, (allPlayers) => {
-            if (allPlayers.areReady() && room.hasEnoughPlayers()) {
-              const updatedRoom = room.next(redisClient, io, allPlayers, room.id);
-              updatedRoom.storeInRedis(redisClient);
-              updatedRoom.emitToAll(io);
-            }
-          }, () => { });
-        }, () => { });
-      }, () => { });
+  playerUpdated(socket, data) {
+    const sender = this.sender(socket);
+    if (!sender) {
+      return;
+    }
+    const { room } = sender;
+    let { player } = sender;
+
+    if (has(data, 'approveProposal') && room.game.canVoteOnProposal(player)) {
+      player = player.withProposalApproved(data.approveProposal === true);
+    }
+    if (has(data, 'succeedQuest') && room.game.canVoteOnQuest(player)) {
+      player = player.withSucceedQuest(data.succeedQuest === true);
+    }
+    if (has(data, 'ready')) {
+      player = player.withReady(data.ready === true && room.game.canBeReady(player));
+    }
+    player.save(this.store);
+    return this.advance(room);
+  }
+
+  roomUpdated(socket, data) {
+    const sender = this.sender(socket);
+    if (!sender || !has(data, 'game')) {
+      return;
+    }
+    const { room, player } = sender;
+    const game = room.game;
+    const settings = has(data.game, 'settings') ? data.game.settings : {};
+    const quest = has(data.game, 'currentQuest') ? data.game.currentQuest : {};
+
+    if (player.id == room.ownerId && game.screen == 'LOBBY') {
+      if (has(settings, 'percivalEnabled')) {
+        game.settings = game.settings.withPercivalEnabled(settings.percivalEnabled === true);
+      }
+      if (has(settings, 'oberonEnabled')) {
+        game.settings = game.settings.withOberonEnabled(settings.oberonEnabled === true);
+      }
+      if (has(settings, 'morganaEnabled')) {
+        game.settings = game.settings.withMorganaEnabled(settings.morganaEnabled === true);
+      }
+      if (has(settings, 'questLogEnabled')) {
+        game.settings = game.settings.withQuestLogEnabled(settings.questLogEnabled === true);
+      }
+    }
+
+    if (game.canProposeTeam(player)) {
+      this.changeSelection(room, quest.playerIdToPropose, quest.playerIdToUnpropose, game.currentQuest.requiredPlayers);
+    }
+    if (game.canChooseMerlin(player)) {
+      this.changeSelection(room, quest.merlinIdToPropose, quest.merlinIdToUnpropose, 1);
+    }
+    if (has(quest, 'voteToReveal') && game.canRevealVotes(player)) {
+      room.game = game.revealVote(quest.voteToReveal);
+    }
+
+    room.save(this.store);
+    return room.id;
+  }
+
+  // Selects or deselects a player for the quest, or as the suspected Merlin.
+  changeSelection(room, idToAdd, idToRemove, limit) {
+    const quest = room.game.currentQuest;
+    if (room.hasPlayerId(idToAdd) && !quest.hasProposedPlayerId(idToAdd) && quest.proposedPlayerIds.length < limit) {
+      room.game.currentQuest = quest.withProposedPlayerId(idToAdd);
+    } else if (quest.hasProposedPlayerId(idToRemove)) {
+      room.game.currentQuest = quest.removeProposedPlayerId(idToRemove);
     }
   }
 
-
-  roomUpdated(io, redisClient, socket, data) {
-    if (data) {
-      new AvalonPlayer().getFromRedis(redisClient, socket.id, (player) => {
-        new AvalonRoom().getFromRedis(redisClient, player.roomId, (room) => {
-          let updatedRoom = room.copy();
-          if (data.game && data.game.settings && data.game.settings.hasOwnProperty('percivalEnabled') && player.id == room.ownerId) {
-            updatedRoom.game.settings = updatedRoom.game.settings.withPercivalEnabled(data.game.settings.percivalEnabled);
-          }
-          if (data.game && data.game.settings && data.game.settings.hasOwnProperty('oberonEnabled') && player.id == room.ownerId) {
-            updatedRoom.game.settings = updatedRoom.game.settings.withOberonEnabled(data.game.settings.oberonEnabled);
-          }
-          if (data.game && data.game.settings && data.game.settings.hasOwnProperty('morganaEnabled') && player.id == room.ownerId) {
-            updatedRoom.game.settings = updatedRoom.game.settings.withMorganaEnabled(data.game.settings.morganaEnabled);
-          }
-          if (data.game && data.game.settings && data.game.settings.hasOwnProperty('questLogEnabled') && player.id == room.ownerId) {
-            updatedRoom.game.settings = updatedRoom.game.settings.withQuestLogEnabled(data.game.settings.questLogEnabled);
-          }
-
-          if (data.game && data.game.currentQuest && data.game.currentQuest.hasOwnProperty('playerIdToPropose') && room.game.currentQuest.organiserId == player.id && room.game.currentQuest.proposedPlayerIds.length < room.game.currentQuest.requiredPlayers) {
-            const playerIdToPropose = data.game.currentQuest.playerIdToPropose;
-            if (!updatedRoom.game.currentQuest.hasProposedPlayerId(playerIdToPropose) && room.hasPlayerId(playerIdToPropose)) {
-              updatedRoom.game.currentQuest = updatedRoom.game.currentQuest.withProposedPlayerId(playerIdToPropose);
-            }
-          }
-
-          if (data.game && data.game.currentQuest && data.game.currentQuest.hasOwnProperty('playerIdToUnpropose') && room.game.currentQuest.organiserId == player.id) {
-            const playerIdToUnpropose = data.game.currentQuest.playerIdToUnpropose;
-            if (updatedRoom.game.currentQuest.hasProposedPlayerId(playerIdToUnpropose) && room.hasPlayerId(playerIdToUnpropose)) {
-              updatedRoom.game.currentQuest = updatedRoom.game.currentQuest.removeProposedPlayerId(playerIdToUnpropose);
-            }
-          }
-
-          if (data.game && data.game.currentQuest && data.game.currentQuest.hasOwnProperty('merlinIdToPropose')) {
-            console.log(player.role);
-            const merlinIdToPropose = data.game.currentQuest.merlinIdToPropose;
-            if (!updatedRoom.game.currentQuest.hasProposedPlayerId(merlinIdToPropose) && room.hasPlayerId(merlinIdToPropose)) {
-              updatedRoom.game.currentQuest = updatedRoom.game.currentQuest.withProposedPlayerId(merlinIdToPropose);
-            }
-          }
-
-          if (data.game && data.game.currentQuest && data.game.currentQuest.hasOwnProperty('merlinIdToUnpropose')) {
-            console.log(player.role);
-            const merlinIdToUnpropose = data.game.currentQuest.merlinIdToUnpropose;
-            if (updatedRoom.game.currentQuest.hasProposedPlayerId(merlinIdToUnpropose) && room.hasPlayerId(merlinIdToUnpropose)) {
-              updatedRoom.game.currentQuest = updatedRoom.game.currentQuest.removeProposedPlayerId(merlinIdToUnpropose);
-            }
-          }
-
-          if (data.game && data.game.currentQuest && data.game.currentQuest.hasOwnProperty('voteToReveal') && room.game.currentQuest.organiserId == player.id) {
-            // TODO - finish off mutation with all of the code above?
-            updatedRoom.game = updatedRoom.game.revealVote(data.game.currentQuest.voteToReveal); 
-          }
-
-          updatedRoom.storeInRedis(redisClient);
-          updatedRoom.emitToAll(io);
-        }, () => { });
-      }, () => { });
-    }
-  }
-
-  playerRejoined(io, redisClient, socket, data) {
-    if (data && data.id && data.id.length > 0 && data.roomId) {
-      new AvalonRoom().getFromRedis(redisClient, data.roomId, (room) => {
-        new AvalonPlayer().getFromRedis(redisClient, data.id, (existingPlayer) => {
-          const oldPlayerId = existingPlayer.id;
-          const newPlayerId = socket.id;
-          new AllPlayers().getFromRedis(redisClient, room.playerIds, (allPlayers) => {
-            // Add player with new socket id to room
-            socket.join(room.id);
-
-            // update refs across all players
-            const updatedPlayers = allPlayers.reconnectPlayer(oldPlayerId, newPlayerId);
-            updatedPlayers.storeInRedis(redisClient);
-
-            // Emit private info to individual players, and general information to all players
-            updatedPlayers.emitToAll(io, room.id);
-
-            if (room.game.screen == 'GAME' && room.game.state == 'QUEST_PROPOSAL_RESULT') {
-              updatedPlayers.emitToAllWithVote(io, room.id);
-            }
-
-            // update refs across the room and game
-            var updatedRoom = room.reconnectPlayer(oldPlayerId, newPlayerId);
-            updatedRoom.storeInRedis(redisClient);
-            updatedRoom.emitToAll(io);
-          }, () => { });
-        }, () => { });
-      }, () => { })
-    }
-  }
 }
 
 module.exports = AvalonSocket;

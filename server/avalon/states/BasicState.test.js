@@ -2,8 +2,7 @@ const BasicState = require('./BasicState');
 const Avalon = require('../models/Avalon');
 const AvalonPlayer = require('../../avalon/models/AvalonPlayer');
 const AllPlayers = require('../../common/models/AllPlayers');
-const MockIo = require('../../mocks/MockIo');
-const MockRedisClient = require('../../mocks/MockRedisClient');
+const MockStore = require('../../mocks/MockStore');
 
 test('create BasicState, reset player statuses and emit', () => {
   // Given
@@ -16,19 +15,16 @@ test('create BasicState, reset player statuses and emit', () => {
     new AvalonPlayer().init('4', 'player4', roomId),
     new AvalonPlayer().init('5', 'player5', roomId),
   ]);
-  const io = new MockIo();
-  const redisClient = new MockRedisClient();
+  const store = new MockStore();
 
   // When
-  new BasicState(avalon, 'GAME', 'QUEST_PROPOSING').resetPlayersAndEmit(redisClient, io, allPlayers, roomId);
+  new BasicState(avalon, 'GAME', 'QUEST_PROPOSING').resetPlayers(store, allPlayers);
 
   // Then
   expect(avalon.screen).toBe('GAME');
   expect(avalon.state).toBe('QUEST_PROPOSING');
-  expect(redisClient.keyCount()).toBe(5);
-  expect(io.messageHistory.filter(mh => mh == 'players-updated').length).toBe(1);
+  expect(store.playerCount()).toBe(5);
 });
-
 
 test('create BasicState with result', () => {
   // Given

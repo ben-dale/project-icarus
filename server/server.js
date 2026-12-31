@@ -1,46 +1,19 @@
-const AvalonSocket = require('./avalon/AvalonSocket');
+const createServer = require('./createServer');
 
-// Setup express app
-const express = require('express');
-const app = express();
-const http = require('http').createServer(app);
+const port = process.env.PORT || 3000;
+const app = createServer({ dbPath: process.env.DB_PATH || 'icarus.db' });
 
-// Setup redis socket adapter for socket.io (so we can run on multiple instances)
-const redisSocketAdapter = require('socket.io-redis');
-const io = require('socket.io')(http);
-var REDIS_URL = process.env.REDIS_URL;
-io.adapter(REDIS_URL ? redisSocketAdapter(REDIS_URL) : redisSocketAdapter({ host: REDIS_URL, port: 6379 }));
+app.server.listen(port, () => console.log(`Listening on port ${port}`));
 
-// Setup history and hosting of vue app
-const history = require('connect-history-api-fallback');
-const path = require('path');
-const staticFileMiddleware = express.static(path.join(__dirname, 'public'));
-app.use(staticFileMiddleware);
-app.use(history({ disableDotRule: true }));
-app.use(staticFileMiddleware);
+let stopping = false;
+async function stop() {
+  if (stopping) {
+    return;
+  }
+  stopping = true;
+  await app.close();
+  process.exit(0);
+}
 
-// Configure Redis
-const redis = require('redis');
-var REDIS_URL = process.env.REDIS_URL
-var redisClient = REDIS_URL ? redis.createClient(REDIS_URL) : redis.createClient(); // defaults a connection to localhost:6379
-
-// Connect to redis
-redisClient.on('connect', () => { console.log('Redis client connected') });
-
-// Manage socket connections
-io.on('connection', (socket) => {
-  console.log(socket.id + ' connected');
-  socket.on('connect-avalon', () => {
-    console.log('player connected to avalon game...');
-    new AvalonSocket().registerListeners(io, socket, redisClient);
-  });
-});
-
-process.on('uncaughtException', (err, origin) => {
-  console.log(
-    `Caught exception: ${err}\n` +
-    `Exception origin: ${origin}`
-  );
-});
-
-http.listen(process.env.PORT || 3000);
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

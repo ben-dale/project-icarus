@@ -3,7 +3,7 @@ class QuestResultReveal {
     this.avalon = avalon;
   }
 
-  start(redisClient, io, allPlayers, roomId) {
+  start(store, allPlayers) {
     this.avalon.screen = 'GAME';
     this.avalon.state = 'QUEST_RESULT_REVEAL';
 
@@ -16,7 +16,7 @@ class QuestResultReveal {
 
     this.avalon.currentQuest = this.avalon.currentQuest.shuffleVotes();
 
-    allPlayers.resetReadyStatuses().resetVotes().storeInRedis(redisClient).emitToAll(io, roomId);
+    allPlayers.resetReadyStatuses().resetVotes().save(store);
   }
 }
 
